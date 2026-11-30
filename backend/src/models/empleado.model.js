@@ -40,6 +40,7 @@ class EmpleadoModel extends BaseModel {
         "talla_pantalon",
         "talla_camisa",
         "talla_zapatos",
+        "tipo_sangre",
         "enfermedad_notas",
         "genero",
         "lugar_nacimiento",
