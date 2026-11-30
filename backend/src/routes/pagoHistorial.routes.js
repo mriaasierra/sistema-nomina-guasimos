@@ -7,6 +7,7 @@ const schemas = require("../middlewares/validationSchemas");
 
 const router = Router();
 const schema = schemas.pagosHistorial;
+const schemaRecibo = schemas.envioRecibo;
 
 router.get(
   "/empleado/:empleadoId",
@@ -26,6 +27,14 @@ router.post(
   "/",
   validateBody(schema.fields, schema.requiredOnCreate),
   controller.create,
+);
+
+// Envío individual del recibo de pago al correo del empleado.
+// Debe declararse antes de las rutas `/:id` para no ser capturado por ellas.
+router.post(
+  "/enviar-recibo",
+  validateBody(schemaRecibo.fields, schemaRecibo.requiredOnCreate),
+  controller.enviarRecibo,
 );
 
 router.get("/:id", validateIdParam("id", "uuid"), controller.getById);

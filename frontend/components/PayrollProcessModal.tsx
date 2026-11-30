@@ -203,10 +203,14 @@ export default function PayrollProcessModal({
               Profesionalización {minimaProfesionalizacion}% a {maximaProfesionalizacion}% según grado
               académico · Antigüedad {Math.round(PORCENTAJE_ANTIGUEDAD_POR_ANIO * 100)}% por año
               (máx. {Math.round(PORCENTAJE_ANTIGUEDAD_MAXIMO * 100)}%) · Prima por Hijo{" "}
-              {formatoMoneda(PRIMA_POR_HIJO)} por hijo registrado · Deducciones: S.S.O. y P.I.E.
-              fijos por cargo; F.A.O.V. {Math.round(PORCENTAJES_DEDUCCION.faov * 100)}% y T.S.S.{" "}
-              {Math.round(PORCENTAJES_DEDUCCION.tss * 100)}% del Sueldo Base. Base acumulada:{" "}
-              {formatoMoneda(totalBase)}.
+              {formatoMoneda(PRIMA_POR_HIJO)} por hijo registrado · En la quincena cada prima se
+              otorga por su mitad (monto mensual / 2) · Monto a Otorgar = Quincena + primas
+              quincenales · Pago Mensual = Sueldo Base + primas mensuales completas ·
+              Deducciones: S.S.O. y P.I.E. fijos por cargo; F.A.O.V.{" "}
+              {Math.round(PORCENTAJES_DEDUCCION.faov * 100)}% y T.S.S.{" "}
+              {Math.round(PORCENTAJES_DEDUCCION.tss * 100)}% del Pago Mensual · Los conceptos se
+              calculan sin redondeos intermedios y cada total se cierra a 2 decimales · Base
+              acumulada: {formatoMoneda(totalBase)}.
             </p>
 
             <div className="no-print mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">

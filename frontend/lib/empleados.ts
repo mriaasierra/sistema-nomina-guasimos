@@ -77,9 +77,10 @@ export interface Familiar {
  * conservan los UUIDs reales (`oficinaId`, `cargoId`, `tipoNominaId`) para
  * resolver nombres → `*_id` al enviar datos al backend.
  *
- * Los campos sin columna en el esquema PostgreSQL (`lugarNacimiento`,
- * `estadoCivil`, `tipoCuenta`, datos de sangre) son opcionales: solo existen
- * en los datos de prueba históricos.
+ * Los campos sin columna en el esquema PostgreSQL (`tipoCuenta`, datos de
+ * sangre) son opcionales: solo existen en los datos de prueba históricos.
+ * `lugarNacimiento` y `estadoCivil` sí tienen columnas (`lugar_nacimiento`,
+ * `estado_civil`) y viajan en el payload del backend.
  */
 export interface Empleado {
   id: string;

@@ -329,7 +329,7 @@ export default function LiquidacionesPage() {
                 {empleados.length === 0 && <option value="">Sin empleados</option>}
                 {empleados.map((e) => (
                   <option key={e.id} value={e.id}>
-                    {nombreCompleto(e)} · {e.cedula}
+                    {nombreCompleto(e)} · {e.cedula || "—"}
                   </option>
                 ))}
               </select>
@@ -523,7 +523,7 @@ export default function LiquidacionesPage() {
           <div>
             <h2 className="text-sm font-semibold text-ink">Historial</h2>
             <p className="mt-0.5 text-sm text-muted">
-              Finiquitos, prestaciones sociales y utilidades registrados en el backend
+              Finiquitos, prestaciones sociales y utilidades registrados
             </p>
           </div>
           <div className="flex gap-1 rounded-xl border border-line bg-surface/60 p-1">
@@ -591,7 +591,7 @@ export default function LiquidacionesPage() {
                           {nombreCompleto(registro.empleado)}
                         </span>
                         <span className="mt-0.5 block text-xs text-muted">
-                          {registro.empleado.cedula}
+                          {registro.empleado.cedula || "—"}
                         </span>
                       </td>
                       <td className="table-cell">
@@ -632,7 +632,7 @@ export default function LiquidacionesPage() {
                   No hay liquidaciones registradas
                 </p>
                 <p className="mt-1 text-sm text-muted">
-                  Calcule y registre un finiquito para verlo aquí (`/api/liquidaciones`).
+                  Calcule y registre un finiquito para verlo aquí.
                 </p>
               </div>
             )
@@ -701,7 +701,7 @@ export default function LiquidacionesPage() {
                   No hay prestaciones sociales registradas
                 </p>
                 <p className="mt-1 text-sm text-muted">
-                  Los abonos trimestrales aparecerán aquí (`/api/prestaciones-sociales`).
+                  Los abonos trimestrales aparecerán aquí.
                 </p>
               </div>
             )
@@ -755,7 +755,7 @@ export default function LiquidacionesPage() {
                 No hay utilidades registradas
               </p>
               <p className="mt-1 text-sm text-muted">
-                Los pagos de utilidades aparecerán aquí (`/api/utilidades`).
+                Los pagos de utilidades aparecerán aquí.
               </p>
             </div>
           )}

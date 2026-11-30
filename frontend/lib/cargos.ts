@@ -40,6 +40,7 @@ export const nombresCargos: readonly NombreCargo[] = cargosOficiales.map(
 /** Grados académicos reconocidos para la prima de profesionalización. */
 export const gradosAcademicos = [
   "No registra",
+  "Bachiller",
   "T.S.U.",
   "Profesional",
   "Especialista",
@@ -52,6 +53,7 @@ export type GradoAcademico = (typeof gradosAcademicos)[number];
 /** Porcentaje de la prima de profesionalización aplicado al sueldo base. */
 export const PORCENTAJES_PROFESIONALIZACION: Record<GradoAcademico, number> = {
   "No registra": 0,
+  Bachiller: 0,
   "T.S.U.": 0.2,
   Profesional: 0.25,
   Especialista: 0.3,

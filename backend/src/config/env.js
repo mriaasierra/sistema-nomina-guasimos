@@ -34,6 +34,14 @@ const env = {
     ssl: toBoolean(process.env.DB_SSL, false),
     poolMax: toNumber(process.env.DB_POOL_MAX, 10),
   },
+  smtp: {
+    host: process.env.SMTP_HOST || "",
+    port: toNumber(process.env.SMTP_PORT, 587),
+    secure: toBoolean(process.env.SMTP_SECURE, false),
+    user: process.env.SMTP_USER || "",
+    pass: process.env.SMTP_PASS || "",
+    from: process.env.SMTP_FROM || "",
+  },
 };
 
 module.exports = env;

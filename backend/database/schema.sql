@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
 
 CREATE TABLE IF NOT EXISTS public.empleados (
     id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-    cedula text NOT NULL UNIQUE,
+    cedula text UNIQUE,
     nombres text NOT NULL,
     apellidos text NOT NULL,
     estatus text DEFAULT 'activo'::text NOT NULL,
@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS public.empleados (
     correo text,
     banco text,
     numero_cuenta text,
+    tipo_cuenta text,
     formacion_academica text,
     hijos_menores integer DEFAULT 0,
     hijos_detalle jsonb,
@@ -113,8 +114,11 @@ CREATE TABLE IF NOT EXISTS public.empleados (
     talla_pantalon text,
     talla_camisa text,
     talla_zapatos text,
+    tipo_sangre text,
     enfermedad_notas text,
     genero text,
+    lugar_nacimiento text,
+    estado_civil text,
     antiguedad_otras_instituciones integer DEFAULT 0,
     municipio text,
     parroquia text,
@@ -253,6 +257,17 @@ ALTER TABLE public.bonos_especiales ADD CONSTRAINT bonos_especiales_generado_por
 
 ALTER TABLE public.bonos_vacacionales DROP CONSTRAINT IF EXISTS bonos_vacacionales_empleado_id_fkey;
 ALTER TABLE public.bonos_vacacionales ADD CONSTRAINT bonos_vacacionales_empleado_id_fkey FOREIGN KEY (empleado_id) REFERENCES public.empleados(id) ON DELETE RESTRICT;
+
+-- Migraciones idempotentes: columnas agregadas a `empleados` después de
+-- la creación original (la ficha del empleado las muestra).
+ALTER TABLE public.empleados ADD COLUMN IF NOT EXISTS lugar_nacimiento text;
+ALTER TABLE public.empleados ADD COLUMN IF NOT EXISTS estado_civil text;
+ALTER TABLE public.empleados ADD COLUMN IF NOT EXISTS tipo_cuenta text;
+ALTER TABLE public.empleados ADD COLUMN IF NOT EXISTS tipo_sangre text;
+
+-- La cédula es opcional: se permite registrar empleados sin cédula.
+-- El UNIQUE se mantiene (en PostgreSQL varios NULL no colisionan).
+ALTER TABLE public.empleados ALTER COLUMN cedula DROP NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_audit_log_fecha ON public.audit_log USING btree (fecha DESC);
 CREATE INDEX IF NOT EXISTS idx_empleados_cargo ON public.empleados USING btree (cargo_id);

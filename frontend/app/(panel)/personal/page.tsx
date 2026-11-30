@@ -396,7 +396,7 @@ export default function PersonalPage() {
     })) ?? [],
   ];
   const opcionesTipoNomina = [
-    { value: "Todos", label: "Todos los tipos de nómina" },
+    { value: "Todos", label: "Todos los tipos de vinculación" },
     ...catalogos?.tiposNomina.map((tipo) => ({
       value: tipo.id,
       label: tipo.nombre,
@@ -512,7 +512,7 @@ export default function PersonalPage() {
                 value={tipoNominaFiltro}
                 onChange={(e) => setTipoNominaFiltro(e.target.value)}
                 className={selectCls}
-                aria-label="Filtrar por tipo de nómina"
+                aria-label="Filtrar por tipo de vinculación"
               >
                 {opcionesTipoNomina.map((opcion) => (
                   <option key={opcion.value} value={opcion.value}>
@@ -676,7 +676,7 @@ export default function PersonalPage() {
                   <th className="table-head">Empleado</th>
                   <th className="table-head">Cargo</th>
                   <th className="table-head">Dependencia</th>
-                  <th className="table-head">Tipo de nómina</th>
+                  <th className="table-head">Tipo de vinculación</th>
                   <th className="table-head">Edad</th>
                   <th className="table-head">Hijos</th>
                   <th className="table-head" title="Camisa / Pantalón / Zapato">
@@ -707,7 +707,7 @@ export default function PersonalPage() {
                       : "Sin hijos registrados";
                   return (
                     <tr key={emp.id} className="group transition hover:bg-card/25">
-                      <td className="table-cell font-mono text-base text-muted">{emp.cedula}</td>
+                      <td className="table-cell font-mono text-base text-muted">{emp.cedula || "—"}</td>
                       <td className="table-cell">
                         <div className="flex items-center gap-2.5">
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line/70 bg-card/60 text-xs font-semibold text-gold-light transition group-hover:border-gold/40">

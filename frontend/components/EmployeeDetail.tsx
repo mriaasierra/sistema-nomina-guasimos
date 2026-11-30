@@ -130,7 +130,7 @@ export default function EmployeeDetail({
               </span>
               <div>
                 <p className="section-label mb-1 text-gold/70">
-                  Ficha del Empleado · {empleado.id}
+                  Ficha del Empleado
                 </p>
                 <h2 id="ficha-title" className="text-lg font-semibold text-ink">
                   {nombreCompleto(empleado)}
@@ -139,7 +139,7 @@ export default function EmployeeDetail({
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <StatusBadge status={empleado.estado} />
                   <span className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted">
-                    Nómina {empleado.tipoNomina}
+                    Vinculación {empleado.tipoNomina}
                   </span>
                   <span className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted">
                     {empleado.departamento}
@@ -185,11 +185,11 @@ export default function EmployeeDetail({
         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
           {seccion === 0 && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Detalle label="Cédula de identidad" valor={empleado.cedula} icono={IdCard} />
+              <Detalle label="Cédula de identidad" valor={empleado.cedula || "—"} icono={IdCard} />
               <Detalle label="Fecha de nacimiento" valor={empleado.fechaNacimiento || "—"} />
               <Detalle label="Edad" valor={textoEdad(empleado.fechaNacimiento)} />
-              <Detalle label="Lugar de nacimiento" valor={empleado.lugarNacimiento ?? "—"} icono={MapPin} />
-              <Detalle label="Estado civil" valor={empleado.estadoCivil ?? "—"} />
+              <Detalle label="Lugar de nacimiento" valor={empleado.lugarNacimiento || "—"} icono={MapPin} />
+              <Detalle label="Estado civil" valor={empleado.estadoCivil || "—"} />
               <Detalle label="Género" valor={empleado.genero || "—"} />
               <Detalle label="Teléfono" valor={empleado.telefono || "—"} icono={Phone} />
               <Detalle label="Correo electrónico" valor={empleado.correo || "—"} icono={Mail} />
@@ -204,8 +204,7 @@ export default function EmployeeDetail({
               <Detalle label="Cargo" valor={empleado.cargo} />
               <Detalle label="Grado académico" valor={empleado.gradoAcademico} />
               <Detalle label="Oficina / Dependencia" valor={empleado.departamento} />
-              <Detalle label="Tipo de nómina" valor={empleado.tipoNomina} />
-              <Detalle label="Tipo de vinculación" valor={empleado.tipoVinculacion || "—"} />
+              <Detalle label="Tipo de vinculación" valor={empleado.tipoVinculacion || empleado.tipoNomina || "—"} />
               <Detalle label="Fecha de ingreso" valor={empleado.fechaIngreso || "—"} />
               <Detalle label="Sueldo base" valor={formatoMoneda(empleado.sueldoBase)} />
               <Detalle label="Estatus" valor={empleado.estado} />
@@ -213,7 +212,7 @@ export default function EmployeeDetail({
                 <p className="section-label mb-3 text-gold/70">Información bancaria</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Detalle label="Banco" valor={empleado.banco || "—"} />
-                  <Detalle label="Tipo de cuenta" valor={empleado.tipoCuenta ?? "—"} />
+                  <Detalle label="Tipo de cuenta" valor={empleado.tipoCuenta || "—"} />
                   <div className="sm:col-span-2">
                     <Detalle label="Número de cuenta" valor={empleado.numeroCuenta || "—"} />
                   </div>
@@ -315,7 +314,7 @@ export default function EmployeeDetail({
               <div>
                 <p className="section-label mb-3 text-gold/70">Información de salud</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Detalle label="Tipo de sangre" valor={empleado.salud.tipoSangre ?? "—"} />
+                  <Detalle label="Tipo de sangre" valor={empleado.salud.tipoSangre || "—"} />
                   <Detalle label="Discapacidad" valor={empleado.salud.discapacidad ?? "—"} />
                   <Detalle label="Alergias" valor={empleado.salud.alergias ?? "—"} />
                   <Detalle label="Condición médica" valor={empleado.salud.detalle ?? empleado.salud.enfermedades ?? "Ninguna"} />
@@ -330,9 +329,7 @@ export default function EmployeeDetail({
 
         {/* Pie con acciones principales */}
         <div className="flex flex-col gap-3 border-t border-line bg-surface/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p className="text-xs text-subtle">
-            Registro {empleado.id.slice(0, 8).toUpperCase()} · Directorio oficial
-          </p>
+          <p className="text-xs text-subtle">Directorio oficial</p>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -395,7 +392,7 @@ export default function EmployeeDetail({
                 <span className="font-semibold text-ink">
                   {nombreCompleto(empleado)}
                 </span>{" "}
-                ({empleado.cedula}). El empleado dejará de estar activo en el
+                ({empleado.cedula || "sin cédula registrada"}). El empleado dejará de estar activo en el
                 sistema.
               </p>
             </div>

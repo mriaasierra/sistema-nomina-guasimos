@@ -31,6 +31,9 @@ router.get("/", (req, res) => {
     siglas: domain.siglasInstitucionales,
     reglas: {
       primaPorHijo: `${domain.primaPorHijo.toFixed(2).replace(".", ",")} ${domain.primaPorHijoMoneda}`,
+      prorrateoQuincenal: domain.prorrateoQuincenal,
+      faov: `${Math.round(domain.faovPagoMensual * 100)}% del Pago Mensual`,
+      tss: `${Math.round(domain.tssPagoMensual * 100)}% del Pago Mensual`,
       cargosEnSingular: domain.cargosEnSingular,
       tasaBcvSinConexion: domain.tasaBcvFallbackTexto,
     },

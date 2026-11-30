@@ -170,8 +170,18 @@ export async function procesarNomina(opciones: {
         primaPorHijo: 6.25,
         antiguedadPorAnio: 0.01,
         antiguedadMaxima: 0.3,
+        /**
+         * Deducciones de ley sobre el Pago Mensual (planilla impresa),
+         * no sobre el sueldo base: F.A.O.V. 1% y T.S.S. 3%.
+         */
         faov: 0.01,
-        tss: 0.02,
+        tss: 0.03,
+        /**
+         * Prorrateo institucional de la planilla quincenal: cada prima se
+         * asigna por su mitad (valor quincenal = monto mensual / 2) y el
+         * Monto a Otorgar = Quincena + primas quincenales.
+         */
+        prorrateoQuincenal: 0.5,
       },
       generadoEn: hoy.toISOString(),
     },
@@ -219,4 +229,48 @@ export async function procesarNomina(opciones: {
 /** ISO de la fecha de corte institucional (`dd/mm/aaaa` → `yyyy-mm-dd`). */
 export function fechaCorteISO(fechaPago: string): string {
   return fechaISO(fechaPago) ?? new Date().toISOString().slice(0, 10);
+}
+
+/** Respuesta de `POST /pagos-historial/enviar-recibo`. */
+export interface RespuestaEnvioRecibo {
+  destinatario: string;
+  empleado: string;
+  periodo: string;
+  monto_neto: number;
+  mensaje: string;
+}
+
+/**
+ * Envía por correo el recibo de pago individual de un empleado a su
+ * correo registrado. El backend busca al empleado en la base: si no
+ * tiene correo (o es inválido) responde 400, y si el SMTP no está
+ * configurado responde 503.
+ */
+export async function enviarReciboPorCorreo(
+  calculo: CalculoNomina,
+  periodo: string,
+): Promise<RespuestaEnvioRecibo> {
+  const { data } = await api.post<RespuestaEnvioRecibo>(
+    "/pagos-historial/enviar-recibo",
+    {
+      empleado_id: calculo.empleado.id,
+      periodo,
+      fecha_ingreso: calculo.fechaIngreso,
+      cargo: calculo.cargo,
+      // Montos cerrados de la planilla, tal como se muestran en el recibo.
+      quincena: calculo.quincena,
+      prima_profesionalizacion: calculo.primaProfesionalizacion,
+      prima_antiguedad: calculo.primaAntiguedad,
+      prima_por_hijo: calculo.primaPorHijo,
+      monto_a_otorgar: calculo.montoAOtorgar,
+      pago_mensual: calculo.pagoMensual,
+      sso: calculo.sso,
+      pje: calculo.pje,
+      faov: calculo.faov,
+      tss: calculo.tss,
+      total_deducciones: calculo.totalDed,
+      monto_a_pagar: calculo.montoAPagar,
+    },
+  );
+  return data;
 }

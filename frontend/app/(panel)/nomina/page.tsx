@@ -333,13 +333,13 @@ export default function NominaPage() {
         <MiniStat
           label="Monto a otorgar"
           value={formatoMoneda(totales.montoAOtorgar)}
-          hint="Sueldo base + primas institucionales"
+          hint="Quincena + primas quincenales"
           icon={ReceiptText}
         />
         <MiniStat
           label="Pago mensual"
           value={formatoMoneda(totales.pagoMensual)}
-          hint="Base para el cálculo de deducciones"
+          hint="Monto a otorgar × 2"
           icon={UsersRound}
         />
         <MiniStat
@@ -454,7 +454,7 @@ export default function NominaPage() {
                 No hay nóminas registradas para el ejercicio {anio}
               </p>
               <p className="mt-1 text-sm text-muted">
-                Procese una nómina para verla aquí, tomada de `/api/nominas-periodos`.
+                Procese una nómina para verla aquí.
               </p>
             </div>
           )}

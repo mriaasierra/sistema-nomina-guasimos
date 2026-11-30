@@ -64,7 +64,7 @@ export default function LiquidacionFiniquito({
 
   const datos = [
     ["Empleado", nombreCompleto(empleado)],
-    ["Cédula de identidad", empleado.cedula],
+    ["Cédula de identidad", empleado.cedula || "—"],
     ["Cargo", empleado.cargo],
     ["Dependencia", empleado.departamento],
     ["Fecha de ingreso", empleado.fechaIngreso],

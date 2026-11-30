@@ -129,7 +129,7 @@ ALTER TABLE public.cargos OWNER TO postgres;
 
 CREATE TABLE public.empleados (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    cedula text NOT NULL,
+    cedula text,
     nombres text NOT NULL,
     apellidos text NOT NULL,
     estatus text DEFAULT 'activo'::text NOT NULL,
@@ -143,6 +143,7 @@ CREATE TABLE public.empleados (
     correo text,
     banco text,
     numero_cuenta text,
+    tipo_cuenta text,
     formacion_academica text,
     hijos_menores integer DEFAULT 0,
     hijos_detalle jsonb,
@@ -154,8 +155,11 @@ CREATE TABLE public.empleados (
     talla_pantalon text,
     talla_camisa text,
     talla_zapatos text,
+    tipo_sangre text,
     enfermedad_notas text,
     genero text,
+    lugar_nacimiento text,
+    estado_civil text,
     antiguedad_otras_instituciones integer DEFAULT 0,
     municipio text,
     parroquia text,

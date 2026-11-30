@@ -53,6 +53,10 @@ export interface ConceptoNomina {
  * Fila oficial de la planilla de nómina.
  * Los campos `asignaciones`, `deducciones` y `neto` se conservan como alias
  * para compatibilidad con el dashboard y los historial de movimientos.
+ *
+ * Precisión decimal: los conceptos se calculan con su valor exacto y cada
+ * monto se cierra a 2 decimales una sola vez, al presentarlo o persistirlo.
+ * Ningún total se construye sumando conceptos redondeados por separado.
  */
 export interface CalculoNomina {
   empleado: Empleado;
@@ -65,10 +69,15 @@ export interface CalculoNomina {
   /** Monto quincenal (Sueldo Base / 2). */
   quincena: number;
   quincenaNumero: Quincena;
+  /** Prima de profesionalización de la quincena (monto mensual / 2). */
   primaProfesionalizacion: number;
+  /** Prima de antigüedad de la quincena (monto mensual / 2). */
   primaAntiguedad: number;
+  /** Prima por hijo de la quincena (monto mensual / 2). */
   primaPorHijo: number;
+  /** Total de asignaciones quincenales: Quincena + primas quincenales. */
   montoAOtorgar: number;
+  /** Equivalente mensual: Monto a Otorgar × 2. */
   pagoMensual: number;
   sso: number;
   pje: number;
@@ -95,13 +104,14 @@ export interface RegistroNomina {
 export const redondear = (valor: number) => Math.round(valor * 100) / 100;
 
 /**
- * Porcentajes de ley aplicados al Sueldo Base.
+ * Porcentajes de ley aplicados al Pago Mensual (planilla impresa de la
+ * Alcaldía): F.A.O.V. 1% y T.S.S. 3% — nunca sobre el sueldo base solo.
  * S.S.O. y P.I.E. no aparecen aquí porque son montos fijos por cargo
  * (ver `cargosOficiales` en `lib/cargos.ts`).
  */
 export const PORCENTAJES_DEDUCCION = {
   faov: 0.01,
-  tss: 0.02,
+  tss: 0.03,
 } as const;
 
 /** Monto fijo entregado por cada hijo registrado en la carga familiar. */
@@ -135,15 +145,25 @@ function aniosCumplidos(fecha: string, referencia: Date): number {
 }
 
 /**
- * Calcula la planilla completa siguiendo el formato oficial:
+ * Calcula la planilla quincenal siguiendo el formato oficial:
  * - Sueldo Base: monto mensual según el cargo (catálogo oficial en Bs.).
  * - Quincena: exactamente el 50% del sueldo base.
- * - Prima de Profesionalización: según el grado académico (20% a 40%).
- * - Prima de Antigüedad: 1% por año de servicio, máximo 30%.
- * - Prima por Hijo: Bs. 6,25 por cada hijo registrado.
- * - Monto a Otorgar / Pago Mensual: sueldo base + primas.
- * - Deducciones: S.S.O. y P.I.E. fijos por cargo; F.A.O.V. 1% y T.S.S. 2% del sueldo base.
- * - Monto a Pagar: Pago Mensual − Total Ded.
+ * - Primas (Profesionalización, Antigüedad e Hijo): se calculan sobre el
+ *   salario mensual, pero en la planilla quincenal se otorga la mitad
+ *   del monto mensual (`monto_mensual / 2`; ej.: 348 × 1% = 3,48 → 1,74).
+ * - Monto a Otorgar: total de asignaciones de la quincena
+ *   (Quincena + primas quincenales; nunca el sueldo base mensual completo).
+ * - Pago Mensual: equivalente mensual exacto
+ *   (Sueldo Base + primas mensuales completas ≡ Monto a Otorgar × 2).
+ * - Deducciones: S.S.O. y P.I.E. fijos por cargo; F.A.O.V. 1% y T.S.S. 3%
+ *   del Pago Mensual (ej.: pago 351,48 → F.A.O.V. 3,5148 → 3,51 ·
+ *   T.S.S. 10,5444 → 10,54).
+ * - Monto a Pagar: neto de la quincena (Monto a Otorgar − Total Ded.).
+ *
+ * Precisión decimal (planilla impresa): ningún concepto se redondea de forma
+ * aislada antes de sumar. Quincena, primas y deducciones se manejan con su
+ * valor exacto y cada total se cierra a 2 decimales una sola vez, al
+ * presentarlo o persistirlo.
  */
 export function calcularNomina(
   lista: Empleado[],
@@ -154,69 +174,117 @@ export function calcularNomina(
     const cargo = cargoOficial(empleado.cargo);
     // El sueldo real del backend (`empleados.sueldo_base`) tiene prioridad;
     // la escala oficial del catálogo solo se usa como respaldo.
-    const sueldoBase = redondear(
-      empleado.sueldoBase || cargo?.sueldoBase || 0,
-    );
-    const montoQuincena = redondear(sueldoBase / 2);
+    const sueldoBaseExacto = empleado.sueldoBase || cargo?.sueldoBase || 0;
 
     const porcentajeProfesionalizacion =
       PORCENTAJES_PROFESIONALIZACION[
         empleado.gradoAcademico as GradoAcademico
       ] ?? 0;
-    const primaProfesionalizacion = redondear(
-      sueldoBase * porcentajeProfesionalizacion,
-    );
     const aniosServicio = aniosCumplidos(empleado.fechaIngreso, fechaReferencia);
     const porcentajeAntiguedad = Math.min(
       aniosServicio * PORCENTAJE_ANTIGUEDAD_POR_ANIO,
       PORCENTAJE_ANTIGUEDAD_MAXIMO,
     );
-    const primaAntiguedad = redondear(sueldoBase * porcentajeAntiguedad);
     const cantidadHijos = empleado.cargaFamiliar.filter(esHijo).length;
-    const primaPorHijo = redondear(cantidadHijos * PRIMA_POR_HIJO);
 
-    const montoAOtorgar = redondear(
-      sueldoBase + primaProfesionalizacion + primaAntiguedad + primaPorHijo,
-    );
-    const pagoMensual = montoAOtorgar;
+    // ── Conceptos exactos (sin redondeo intermedio) ────────────────────────
+    const quincenaExacta = sueldoBaseExacto / 2;
 
-    const sso = redondear(cargo?.sso ?? 0);
-    const pje = redondear(cargo?.pje ?? 0);
-    const faov = redondear(sueldoBase * PORCENTAJES_DEDUCCION.faov);
-    const tss = redondear(sueldoBase * PORCENTAJES_DEDUCCION.tss);
-    const totalDed = redondear(sso + pje + faov + tss);
-    const montoAPagar = redondear(pagoMensual - totalDed);
+    // Montos mensuales de referencia, calculados sobre el sueldo base.
+    const primaProfesionalizacionMensualExacta =
+      sueldoBaseExacto * porcentajeProfesionalizacion;
+    const primaAntiguedadMensualExacta =
+      sueldoBaseExacto * porcentajeAntiguedad;
+    const primaPorHijoMensualExacta = cantidadHijos * PRIMA_POR_HIJO;
 
-    const asignaciones = redondear(
-      primaProfesionalizacion + primaAntiguedad + primaPorHijo,
-    );
+    // Prorrateo quincenal institucional: cada prima se asigna por su mitad.
+    const primaProfesionalizacionExacta =
+      primaProfesionalizacionMensualExacta / 2;
+    const primaAntiguedadExacta = primaAntiguedadMensualExacta / 2;
+    const primaPorHijoExacta = primaPorHijoMensualExacta / 2;
+
+    // ── Totales exactos ──────────────────────────────────────────────────
+    // Monto a Otorgar: suma exacta de las asignaciones de la quincena.
+    const montoOtorgarExacto =
+      quincenaExacta +
+      primaProfesionalizacionExacta +
+      primaAntiguedadExacta +
+      primaPorHijoExacta;
+
+    // Pago Mensual: equivalente mensual exacto (Sueldo Base + primas
+    // mensuales completas; idéntico a Monto a Otorgar × 2 sin redondeos
+    // intermedios que alteren la suma).
+    const pagoMensualExacto =
+      sueldoBaseExacto +
+      primaProfesionalizacionMensualExacta +
+      primaAntiguedadMensualExacta +
+      primaPorHijoMensualExacta;
+
+    // Deducciones exactas: S.S.O./P.I.E. fijos por cargo y porcentajes de
+    // ley sobre el Pago Mensual (planilla impresa), no sobre el sueldo base.
+    const ssoExacto = cargo?.sso ?? 0;
+    const pjeExacto = cargo?.pje ?? 0;
+    const faovExacto = pagoMensualExacto * PORCENTAJES_DEDUCCION.faov;
+    const tssExacto = pagoMensualExacto * PORCENTAJES_DEDUCCION.tss;
+    const totalDedExacto = ssoExacto + pjeExacto + faovExacto + tssExacto;
+
+    // Neto exacto de la quincena.
+    const montoAPagarExacto = montoOtorgarExacto - totalDedExacto;
+
+    // ── Cierre: cada monto se redondea UNA sola vez, al presentarlo ──────
+    const sueldoBase = redondear(sueldoBaseExacto);
+    const montoQuincena = redondear(quincenaExacta);
+    const primaProfesionalizacion = redondear(primaProfesionalizacionExacta);
+    const primaAntiguedad = redondear(primaAntiguedadExacta);
+    const primaPorHijo = redondear(primaPorHijoExacta);
+    const montoAOtorgar = redondear(montoOtorgarExacto);
+    const pagoMensual = redondear(pagoMensualExacto);
+    const sso = redondear(ssoExacto);
+    const pje = redondear(pjeExacto);
+    const faov = redondear(faovExacto);
+    const tss = redondear(tssExacto);
+    const totalDed = redondear(totalDedExacto);
+    const montoAPagar = redondear(montoAPagarExacto);
+
+    // Alias de compatibilidad: total de asignaciones de la quincena.
+    const asignaciones = montoAOtorgar;
 
     const conceptos: ConceptoNomina[] = [
-      { codigo: "SUE-010", descripcion: "Sueldo base", tipo: "asignacion", monto: sueldoBase },
+      {
+        codigo: "SUE-010",
+        descripcion: "Sueldo base (quincena)",
+        tipo: "asignacion",
+        monto: montoQuincena,
+      },
       {
         codigo: "PRO-020",
-        descripcion: "Prima de profesionalización",
+        descripcion: "Prima de profesionalización (quincenal)",
         tipo: "asignacion",
         monto: primaProfesionalizacion,
       },
       {
         codigo: "ANT-030",
-        descripcion: "Prima de antigüedad",
+        descripcion: "Prima de antigüedad (quincenal)",
         tipo: "asignacion",
         monto: primaAntiguedad,
       },
-      { codigo: "HIJ-040", descripcion: "Prima por hijo", tipo: "asignacion", monto: primaPorHijo },
+      {
+        codigo: "HIJ-040",
+        descripcion: "Prima por hijo (quincenal)",
+        tipo: "asignacion",
+        monto: primaPorHijo,
+      },
       { codigo: "SSO-050", descripcion: "S.S.O. (monto fijo por cargo)", tipo: "deduccion", monto: sso },
       { codigo: "PJE-060", descripcion: "P.I.E. (monto fijo por cargo)", tipo: "deduccion", monto: pje },
       {
         codigo: "FAO-070",
-        descripcion: `F.A.O.V. (${Math.round(PORCENTAJES_DEDUCCION.faov * 100)}% del sueldo base)`,
+        descripcion: `F.A.O.V. (${Math.round(PORCENTAJES_DEDUCCION.faov * 100)}% del pago mensual)`,
         tipo: "deduccion",
         monto: faov,
       },
       {
         codigo: "TSS-080",
-        descripcion: `T.S.S. (${Math.round(PORCENTAJES_DEDUCCION.tss * 100)}% del sueldo base)`,
+        descripcion: `T.S.S. (${Math.round(PORCENTAJES_DEDUCCION.tss * 100)}% del pago mensual)`,
         tipo: "deduccion",
         monto: tss,
       },

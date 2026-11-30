@@ -50,6 +50,8 @@ interface FormState {
   apellidos: string;
   fechaNacimiento: string;
   genero: string;
+  lugarNacimiento: string;
+  estadoCivil: string;
   direccion: string;
   telefono: string;
   correo: string;
@@ -57,17 +59,21 @@ interface FormState {
   cargoId: string;
   gradoAcademico: string;
   oficinaId: string;
+  /** Único selector de vinculación: UUID del catálogo `tipos_nomina`. */
   tipoNominaId: string;
-  tipoVinculacion: string;
   estatus: string;
   fechaIngreso: string;
   sueldoBase: string;
   banco: string;
   numeroCuenta: string;
+  /** Ahorro / Corriente (estándar bancario venezolano). */
+  tipoCuenta: string;
   // Tallas y salud
   camisa: string;
   pantalon: string;
   calzado: string;
+  /** Grupo sanguíneo (O+, O-, A+, A-, B+, B-, AB+, AB-). */
+  tipoSangre: string;
   tieneEnfermedad: string;
   enfermedadDetalle: string;
   enfermedadNotas: string;
@@ -79,6 +85,8 @@ const formularioVacio: FormState = {
   apellidos: "",
   fechaNacimiento: "",
   genero: "Masculino",
+  lugarNacimiento: "",
+  estadoCivil: "",
   direccion: "",
   telefono: "",
   correo: "",
@@ -86,15 +94,16 @@ const formularioVacio: FormState = {
   gradoAcademico: "No registra",
   oficinaId: "",
   tipoNominaId: "",
-  tipoVinculacion: "Fijo",
   estatus: "Activo",
   fechaIngreso: "",
   sueldoBase: "",
   banco: "Banco de Venezuela",
   numeroCuenta: "",
+  tipoCuenta: "",
   camisa: "",
   pantalon: "",
   calzado: "",
+  tipoSangre: "",
   tieneEnfermedad: "No",
   enfermedadDetalle: "",
   enfermedadNotas: "",
@@ -137,6 +146,8 @@ function formDesdeEmpleado(empleado: Empleado): FormState {
     apellidos: empleado.apellidos,
     fechaNacimiento: aInputFecha(empleado.fechaNacimiento),
     genero: empleado.genero || "Masculino",
+    lugarNacimiento: empleado.lugarNacimiento ?? "",
+    estadoCivil: empleado.estadoCivil ?? "",
     direccion: empleado.direccion,
     telefono: empleado.telefono,
     correo: empleado.correo,
@@ -144,15 +155,16 @@ function formDesdeEmpleado(empleado: Empleado): FormState {
     gradoAcademico: empleado.gradoAcademico || "No registra",
     oficinaId: empleado.oficinaId ?? "",
     tipoNominaId: empleado.tipoNominaId ?? "",
-    tipoVinculacion: empleado.tipoVinculacion || "Fijo",
     estatus: empleado.estado === "Retirado" ? "Retirado" : "Activo",
     fechaIngreso: aInputFecha(empleado.fechaIngreso),
     sueldoBase: String(empleado.sueldoBase ?? ""),
     banco: empleado.banco || "Banco de Venezuela",
     numeroCuenta: empleado.numeroCuenta ?? "",
+    tipoCuenta: empleado.tipoCuenta ?? "",
     camisa: empleado.tallas.camisa === "—" ? "" : empleado.tallas.camisa,
     pantalon: empleado.tallas.pantalon === "—" ? "" : empleado.tallas.pantalon,
     calzado: empleado.tallas.calzado === "—" ? "" : empleado.tallas.calzado,
+    tipoSangre: empleado.salud.tipoSangre ?? "",
     tieneEnfermedad: empleado.salud.tieneEnfermedad ? "Sí" : "No",
     enfermedadDetalle: empleado.salud.detalle ?? "",
     enfermedadNotas: empleado.salud.notas ?? "",
@@ -169,7 +181,7 @@ const pasos = [
   {
     label: "Datos Laborales y Bancarios",
     short: "Laborales",
-    desc: "Cargo, nómina y cuenta bancaria",
+    desc: "Cargo, vinculación y cuenta bancaria",
     icon: Briefcase,
   },
   {
@@ -188,7 +200,11 @@ const pasos = [
 
 const inputCls =
   "w-full rounded-lg border border-line/70 bg-surface/70 px-3 py-2.5 text-base text-ink outline-none transition placeholder:text-subtle focus:border-gold/60 focus:ring-2 focus:ring-gold/10 [color-scheme:light] dark:[color-scheme:dark]";
+/** Variante del input para campos con error de validación del paso. */
+const inputErrorCls =
+  "w-full rounded-lg border border-rose-500/70 bg-surface/70 px-3 py-2.5 text-base text-ink outline-none transition placeholder:text-subtle focus:border-rose-500/70 focus:ring-2 focus:ring-rose-500/10 [color-scheme:light] dark:[color-scheme:dark]";
 const labelCls = "mb-1.5 block text-sm font-medium text-muted";
+const errorCls = "mt-1 block text-xs font-medium text-rose-500 dark:text-rose-300";
 
 function Field({
   label,
@@ -198,6 +214,7 @@ function Field({
   type = "text",
   wide = false,
   readOnly = false,
+  error,
 }: {
   label: string;
   value: string;
@@ -206,6 +223,8 @@ function Field({
   type?: string;
   wide?: boolean;
   readOnly?: boolean;
+  /** Mensaje de validación del paso; marca el campo en rojo. */
+  error?: string;
 }) {
   return (
     <label className={wide ? "sm:col-span-2" : ""}>
@@ -217,8 +236,10 @@ function Field({
         placeholder={placeholder}
         readOnly={readOnly}
         aria-readonly={readOnly}
-        className={`${inputCls} ${readOnly ? "cursor-not-allowed opacity-80" : ""}`}
+        aria-invalid={Boolean(error)}
+        className={`${error ? inputErrorCls : inputCls} ${readOnly ? "cursor-not-allowed opacity-80" : ""}`}
       />
+      {error && <span className={errorCls}>{error}</span>}
     </label>
   );
 }
@@ -230,6 +251,7 @@ function SelectField({
   options,
   wide = false,
   placeholder,
+  error,
 }: {
   label: string;
   value: string;
@@ -237,11 +259,18 @@ function SelectField({
   options: readonly { value: string; label: string }[];
   wide?: boolean;
   placeholder?: string;
+  /** Mensaje de validación del paso; marca el campo en rojo. */
+  error?: string;
 }) {
   return (
     <label className={wide ? "sm:col-span-2" : ""}>
       <span className={labelCls}>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={Boolean(error)}
+        className={error ? inputErrorCls : inputCls}
+      >
         {placeholder && <option value="">{placeholder}</option>}
         {options.map((opcion) => (
           <option key={opcion.value} value={opcion.value}>
@@ -249,6 +278,7 @@ function SelectField({
           </option>
         ))}
       </select>
+      {error && <span className={errorCls}>{error}</span>}
     </label>
   );
 }
@@ -275,6 +305,8 @@ export default function EmployeeWizard({
   const [form, setForm] = useState<FormState>(formularioVacio);
   const [familiares, setFamiliares] = useState<Familiar[]>([{ ...familiarVacio }]);
   const [error, setError] = useState("");
+  /** Errores de validación del paso actual, indexados por campo. */
+  const [erroresCampos, setErroresCampos] = useState<Record<string, string>>({});
   const editando = Boolean(empleado);
 
   useEffect(() => {
@@ -290,6 +322,7 @@ export default function EmployeeWizard({
     );
     setPaso(0);
     setError("");
+    setErroresCampos({});
   }, [open, empleado]);
 
   useEffect(() => {
@@ -306,6 +339,13 @@ export default function EmployeeWizard({
   const set = (campo: keyof FormState) => (valor: string) => {
     setForm((prev) => ({ ...prev, [campo]: valor }));
     setError("");
+    // Al corregir el campo, se retira su marca de error.
+    setErroresCampos((prev) => {
+      if (!(campo in prev)) return prev;
+      const copia = { ...prev };
+      delete copia[campo];
+      return copia;
+    });
   };
 
   /**
@@ -324,6 +364,13 @@ export default function EmployeeWizard({
           : prev.sueldoBase,
     }));
     setError("");
+    setErroresCampos((prev) => {
+      if (!("cargoId" in prev) && !("sueldoBase" in prev)) return prev;
+      const copia = { ...prev };
+      delete copia.cargoId;
+      if (config) delete copia.sueldoBase;
+      return copia;
+    });
   };
 
   const actualizarFamiliar = (
@@ -334,47 +381,149 @@ export default function EmployeeWizard({
     setFamiliares((prev) =>
       prev.map((f, i) => (i === index ? { ...f, [campo]: valor } : f)),
     );
+    if (campo === "nombre") {
+      setErroresCampos((prev) => {
+        const clave = `familiar-${index}-nombre`;
+        if (!(clave in prev)) return prev;
+        const copia = { ...prev };
+        delete copia[clave];
+        return copia;
+      });
+    }
   };
 
-  const siguiente = () => {
-    if (paso === 0 && (!form.cedula.trim() || !form.nombres.trim() || !form.apellidos.trim())) {
-      setError("La cédula, los nombres y los apellidos son obligatorios.");
-      return;
+  /**
+   * Valida los campos obligatorios de un paso y devuelve los errores
+   * indexados por campo (vacío = paso válido).
+   *
+   * Reglas por paso:
+   * - Personales: nombres, apellidos, lugar de nacimiento y estado civil.
+   *   La cédula es opcional (solo se valida su formato si se escribe),
+   *   al igual que la fecha de nacimiento, dirección, teléfono y correo.
+   * - Laborales: cargo, oficina y tipo de vinculación (si el catálogo
+   *   tiene opciones), fecha de ingreso y sueldo base > 0. El banco tiene
+   *   valor por defecto y el número de cuenta es opcional.
+   * - Familiar: sin obligatorios, pero una fila con cédula o fecha y sin
+   *   nombre se considera incompleta.
+   * - Tallas/Salud: tallas opcionales; si declara una condición médica
+   *   debe describirla.
+   */
+  const validarPaso = (indice: number): Record<string, string> => {
+    const errores: Record<string, string> = {};
+
+    if (indice === 0) {
+      // La cédula es opcional: solo se valida el formato si se escribe.
+      const cedula = form.cedula.trim();
+      if (cedula && (!/^[0-9.\s]+$/.test(cedula) || !cedula.replace(/[.\s]/g, ""))) {
+        errores.cedula = "La cédula solo admite dígitos (p. ej. 25.618.094).";
+      }
+      if (!form.nombres.trim()) errores.nombres = "Los nombres son obligatorios.";
+      if (!form.apellidos.trim()) errores.apellidos = "Los apellidos son obligatorios.";
+      if (!form.lugarNacimiento.trim()) {
+        errores.lugarNacimiento = "El lugar de nacimiento es obligatorio.";
+      }
+      if (!form.estadoCivil) errores.estadoCivil = "Seleccione el estado civil.";
     }
-    if (
-      paso === 1 &&
-      (!form.cargoId ||
-        !form.oficinaId ||
-        (opcionesTipoNomina.length > 0 && !form.tipoNominaId) ||
-        !form.fechaIngreso ||
-        Number(form.sueldoBase) <= 0)
-    ) {
-      setError(
-        "Seleccione cargo, oficina y tipo de nómina, indique la fecha de ingreso y un sueldo base válido.",
-      );
-      return;
+
+    if (indice === 1) {
+      if (opcionesCargo.length > 0 && !form.cargoId) {
+        errores.cargoId = "Seleccione el cargo.";
+      }
+      if (opcionesOficina.length > 0 && !form.oficinaId) {
+        errores.oficinaId = "Seleccione la oficina / dependencia.";
+      }
+      if (opcionesTipoNomina.length > 0 && !form.tipoNominaId) {
+        errores.tipoNominaId = "Seleccione el tipo de vinculación.";
+      }
+      if (!form.fechaIngreso) {
+        errores.fechaIngreso = "Indique la fecha de ingreso.";
+      }
+      if (!form.sueldoBase.trim()) {
+        errores.sueldoBase = "Indique el sueldo base (Bs.).";
+      } else {
+        const sueldo = Number(form.sueldoBase);
+        if (!Number.isFinite(sueldo) || sueldo <= 0) {
+          errores.sueldoBase = "El sueldo base debe ser un número mayor a 0.";
+        }
+      }
     }
-    setError("");
-    setPaso((p) => Math.min(p + 1, pasos.length - 1));
+
+    if (indice === 2) {
+      familiares.forEach((f, i) => {
+        const filaIncompleta =
+          !f.nombre.trim() && Boolean(f.cedula.trim() || f.fechaNacimiento);
+        if (filaIncompleta) {
+          errores[`familiar-${i}-nombre`] =
+            "Indique el nombre del familiar o deje la fila vacía.";
+        }
+      });
+    }
+
+    if (indice === 3) {
+      if (form.tieneEnfermedad === "Sí" && !form.enfermedadDetalle.trim()) {
+        errores.enfermedadDetalle =
+          "Describa la condición médica declarada o márquela como 'No'.";
+      }
+    }
+
+    return errores;
   };
+
+  /** Mensaje del banner con el detalle de lo que falta en el paso. */
+  const resumenErrores = (indice: number, errores: Record<string, string>): string => {
+    const detalle = Object.entries(errores).map(([clave, mensaje]) =>
+      clave.startsWith("familiar-")
+        ? `Familiar ${Number(clave.split("-")[1]) + 1}: ${mensaje}`
+        : mensaje,
+    );
+    return `Revise el paso «${pasos[indice].label}» antes de continuar: ${detalle.join(" ")}`;
+  };
+
+  /**
+   * Cambia de paso validando el actual (y los intermedios si se salta
+   * hacia adelante con las pestañas). Volver atrás siempre está permitido.
+   */
+  const irAPaso = (destino: number) => {
+    if (destino === paso) return;
+
+    if (destino < paso) {
+      setPaso(destino);
+      setError("");
+      setErroresCampos({});
+      return;
+    }
+
+    for (let i = paso; i < destino; i++) {
+      const errores = validarPaso(i);
+      if (Object.keys(errores).length > 0) {
+        setPaso(i);
+        setErroresCampos(errores);
+        setError(resumenErrores(i, errores));
+        return;
+      }
+    }
+
+    setError("");
+    setErroresCampos({});
+    setPaso(destino);
+  };
+
+  const siguiente = () => irAPaso(paso + 1);
 
   const guardar = () => {
-    if (!form.cedula.trim() || !form.nombres.trim() || !form.apellidos.trim()) {
-      setError("Complete la identificación del empleado en el paso 1.");
-      setPaso(0);
-      return;
+    // El guardado valida todos los pasos en orden y se detiene en el
+    // primero con pendientes, mostrando sus errores marcados.
+    for (let i = 0; i < pasos.length; i++) {
+      const errores = validarPaso(i);
+      if (Object.keys(errores).length > 0) {
+        setPaso(i);
+        setErroresCampos(errores);
+        setError(resumenErrores(i, errores));
+        return;
+      }
     }
-    if (
-      !form.cargoId ||
-      !form.oficinaId ||
-      (opcionesTipoNomina.length > 0 && !form.tipoNominaId) ||
-      !form.fechaIngreso ||
-      Number(form.sueldoBase) <= 0
-    ) {
-      setError("Complete los datos laborales en el paso 2.");
-      setPaso(1);
-      return;
-    }
+    setError("");
+    setErroresCampos({});
 
     const gradoSeleccionado: GradoAcademico = esGradoAcademico(form.gradoAcademico)
       ? form.gradoAcademico
@@ -396,18 +545,22 @@ export default function EmployeeWizard({
       cargo: catalogos.nombreCargo(form.cargoId),
       departamento: catalogos.nombreOficina(form.oficinaId),
       tipoNomina: catalogos.nombreTipoNomina(form.tipoNominaId),
-      tipoVinculacion: form.tipoVinculacion,
+      /** Derivado del catálogo: la vinculación mostrada es el tipo de nómina real. */
+      tipoVinculacion: catalogos.nombreTipoNomina(form.tipoNominaId),
       gradoAcademico: gradoSeleccionado,
       fechaIngreso: aFechaGuardada(form.fechaIngreso, ""),
       sueldoBase: Number(form.sueldoBase) || 0,
       estado: form.estatus === "Retirado" ? "Retirado" : "Activo",
       fechaNacimiento: aFechaGuardada(form.fechaNacimiento, ""),
       genero: form.genero,
+      lugarNacimiento: form.lugarNacimiento.trim(),
+      estadoCivil: form.estadoCivil,
       direccion: form.direccion,
       telefono: form.telefono,
       correo: form.correo,
       banco: form.banco,
       numeroCuenta: form.numeroCuenta,
+      tipoCuenta: form.tipoCuenta,
       cargaFamiliar,
       tallas: {
         camisa: form.camisa || "—",
@@ -415,6 +568,7 @@ export default function EmployeeWizard({
         calzado: form.calzado || "—",
       },
       salud: {
+        tipoSangre: form.tipoSangre,
         enfermedades: form.enfermedadDetalle || "Ninguna",
         observaciones: form.enfermedadNotas || "Sin observaciones",
         tieneEnfermedad: form.tieneEnfermedad === "Sí",
@@ -459,11 +613,36 @@ export default function EmployeeWizard({
           subtitle="Información de identificación, nacimiento y medios de contacto."
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Cédula de identidad" value={form.cedula} onChange={set("cedula")} placeholder="Ej. 25.618.094" />
+          <Field
+            label="Cédula de identidad"
+            value={form.cedula}
+            onChange={set("cedula")}
+            placeholder="Ej. 25.618.094"
+            error={erroresCampos.cedula}
+          />
           <Field label="Correo electrónico institucional" value={form.correo} onChange={set("correo")} placeholder="nombre@guasimos.gob.ve" type="email" />
-          <Field label="Nombres" value={form.nombres} onChange={set("nombres")} placeholder="Ej. José Antonio" />
-          <Field label="Apellidos" value={form.apellidos} onChange={set("apellidos")} placeholder="Ej. Ferrer Rodríguez" />
+          <Field
+            label="Nombres"
+            value={form.nombres}
+            onChange={set("nombres")}
+            placeholder="Ej. José Antonio"
+            error={erroresCampos.nombres}
+          />
+          <Field
+            label="Apellidos"
+            value={form.apellidos}
+            onChange={set("apellidos")}
+            placeholder="Ej. Ferrer Rodríguez"
+            error={erroresCampos.apellidos}
+          />
           <Field label="Fecha de nacimiento" value={form.fechaNacimiento} onChange={set("fechaNacimiento")} type="date" />
+          <Field
+            label="Lugar de nacimiento"
+            value={form.lugarNacimiento}
+            onChange={set("lugarNacimiento")}
+            placeholder="Ej. Guásimos, Táchira"
+            error={erroresCampos.lugarNacimiento}
+          />
           <SelectField
             label="Género"
             value={form.genero}
@@ -471,6 +650,20 @@ export default function EmployeeWizard({
             options={[
               { value: "Masculino", label: "Masculino" },
               { value: "Femenino", label: "Femenino" },
+            ]}
+          />
+          <SelectField
+            label="Estado civil"
+            value={form.estadoCivil}
+            onChange={set("estadoCivil")}
+            placeholder="Seleccione el estado civil"
+            error={erroresCampos.estadoCivil}
+            options={[
+              { value: "Soltero(a)", label: "Soltero(a)" },
+              { value: "Casado(a)", label: "Casado(a)" },
+              { value: "Divorciado(a)", label: "Divorciado(a)" },
+              { value: "Viudo(a)", label: "Viudo(a)" },
+              { value: "Concubino(a)", label: "Concubino(a)" },
             ]}
           />
           <Field label="Dirección de habitación" value={form.direccion} onChange={set("direccion")} placeholder="Calle, número, sector" wide />
@@ -483,7 +676,7 @@ export default function EmployeeWizard({
       <>
         <SectionTitle
           title="Datos Laborales y Bancarios"
-          subtitle="Relación laboral, tipo de nómina y datos para el pago de la nómina."
+          subtitle="Relación laboral, tipo de vinculación y datos para el pago de la nómina."
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField
@@ -492,6 +685,7 @@ export default function EmployeeWizard({
             onChange={seleccionarCargo}
             options={opcionesCargo}
             placeholder="Seleccione un cargo"
+            error={erroresCampos.cargoId}
           />
           <SelectField
             label="Grado académico"
@@ -505,23 +699,15 @@ export default function EmployeeWizard({
             onChange={set("oficinaId")}
             options={opcionesOficina}
             placeholder="Seleccione una oficina"
-          />
-          <SelectField
-            label="Tipo de nómina"
-            value={form.tipoNominaId}
-            onChange={set("tipoNominaId")}
-            options={opcionesTipoNomina}
-            placeholder="Seleccione el tipo de nómina"
+            error={erroresCampos.oficinaId}
           />
           <SelectField
             label="Tipo de vinculación"
-            value={form.tipoVinculacion}
-            onChange={set("tipoVinculacion")}
-            options={[
-              { value: "Fijo", label: "Fijo" },
-              { value: "Contratado", label: "Contratado" },
-              { value: "Obrero", label: "Obrero" },
-            ]}
+            value={form.tipoNominaId}
+            onChange={set("tipoNominaId")}
+            options={opcionesTipoNomina}
+            placeholder="Seleccione el tipo de vinculación"
+            error={erroresCampos.tipoNominaId}
           />
           <SelectField
             label="Estatus"
@@ -532,13 +718,20 @@ export default function EmployeeWizard({
               { value: "Retirado", label: "Retirado" },
             ]}
           />
-          <Field label="Fecha de ingreso" value={form.fechaIngreso} onChange={set("fechaIngreso")} type="date" />
+          <Field
+            label="Fecha de ingreso"
+            value={form.fechaIngreso}
+            onChange={set("fechaIngreso")}
+            type="date"
+            error={erroresCampos.fechaIngreso}
+          />
           <Field
             label="Sueldo base (Bs.)"
             value={form.sueldoBase}
             onChange={set("sueldoBase")}
             type="number"
             placeholder="Ej. 348"
+            error={erroresCampos.sueldoBase}
           />
           <p className="mt-1 text-xs leading-relaxed text-muted sm:col-span-2">
             {configCargo
@@ -555,6 +748,16 @@ export default function EmployeeWizard({
               { value: "Banco Provincial", label: "Banco Provincial" },
               { value: "BOD", label: "BOD" },
               { value: "Banco Bis", label: "Banco Bis" },
+            ]}
+          />
+          <SelectField
+            label="Tipo de cuenta"
+            value={form.tipoCuenta}
+            onChange={set("tipoCuenta")}
+            placeholder="Seleccione el tipo de cuenta"
+            options={[
+              { value: "Ahorro", label: "Ahorro" },
+              { value: "Corriente", label: "Corriente" },
             ]}
           />
           <Field label="Número de cuenta" value={form.numeroCuenta} onChange={set("numeroCuenta")} placeholder="0000-0000-00-0000000000" />
@@ -593,6 +796,7 @@ export default function EmployeeWizard({
                   value={f.nombre}
                   onChange={(v) => actualizarFamiliar(index, "nombre", v)}
                   placeholder="Nombre y apellidos"
+                  error={erroresCampos[`familiar-${index}-nombre`]}
                 />
                 <SelectField
                   label="Parentesco"
@@ -637,9 +841,18 @@ export default function EmployeeWizard({
       <>
         <SectionTitle
           title="Tallas/Salud"
-          subtitle="Tallas de dotación y condición de salud relevante para el puesto."
+          subtitle="Tallas de dotación, grupo sanguíneo y condición de salud relevante para el puesto."
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <SelectField
+            label="Tipo de sangre"
+            value={form.tipoSangre}
+            onChange={set("tipoSangre")}
+            placeholder="Seleccione el tipo de sangre"
+            options={["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map(
+              (tipo) => ({ value: tipo, label: tipo }),
+            )}
+          />
           <SelectField
             label="Talla de camisa"
             value={form.camisa}
@@ -666,6 +879,7 @@ export default function EmployeeWizard({
             onChange={set("enfermedadDetalle")}
             placeholder="Ej. Hipertensión controlada"
             wide
+            error={erroresCampos.enfermedadDetalle}
           />
           <label className="sm:col-span-2">
             <span className={labelCls}>Notas médicas</span>
@@ -733,10 +947,7 @@ export default function EmployeeWizard({
               <button
                 key={p.label}
                 type="button"
-                onClick={() => {
-                  setPaso(index);
-                  setError("");
-                }}
+                onClick={() => irAPaso(index)}
                 className={`flex min-w-[130px] flex-1 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
                   activo
                     ? "border-gold/40 bg-gold/10"
@@ -799,6 +1010,7 @@ export default function EmployeeWizard({
                 onClick={() => {
                   setPaso((p) => p - 1);
                   setError("");
+                  setErroresCampos({});
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-line px-4 py-2.5 text-sm font-medium text-muted transition hover:border-slate-500 hover:text-ink"
               >

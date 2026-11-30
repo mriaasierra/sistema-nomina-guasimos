@@ -33,6 +33,7 @@ export interface EmpleadoRow {
   correo?: string | null;
   banco?: string | null;
   numero_cuenta?: string | null;
+  tipo_cuenta?: string | null;
   formacion_academica?: string | null;
   hijos_menores?: number | string | null;
   hijos_detalle?: unknown;
@@ -42,11 +43,14 @@ export interface EmpleadoRow {
   emergencia_parentesco?: string | null;
   tiene_enfermedad?: boolean | null;
   enfermedad_detalle?: string | null;
+  tipo_sangre?: string | null;
   talla_pantalon?: string | null;
   talla_camisa?: string | null;
   talla_zapatos?: string | null;
   enfermedad_notas?: string | null;
   genero?: string | null;
+  lugar_nacimiento?: string | null;
+  estado_civil?: string | null;
   antiguedad_otras_instituciones?: number | null;
   municipio?: string | null;
   parroquia?: string | null;
@@ -139,6 +143,10 @@ export function mapearEmpleado(
 ): Empleado {
   const cargaFamiliar = hijosDetalleAFamiliares(fila.hijos_detalle);
   const enfermedad = String(fila.enfermedad_detalle ?? "").trim();
+  // La vinculación se muestra unificada: es el nombre del tipo de nómina
+  // real (`tipo_nomina_id`). La columna `tipo_vinculacion` queda solo como
+  // respaldo para filas antiguas sin relación.
+  const nombreTipoNomina = catalogos.nombreTipoNomina(fila.tipo_nomina_id);
 
   return {
     id: fila.id,
@@ -147,19 +155,23 @@ export function mapearEmpleado(
     apellidos: fila.apellidos ?? "",
     cargo: catalogos.nombreCargo(fila.cargo_id),
     departamento: catalogos.nombreOficina(fila.oficina_id),
-    tipoNomina: catalogos.nombreTipoNomina(fila.tipo_nomina_id),
-    tipoVinculacion: fila.tipo_vinculacion ?? "",
+    tipoNomina: nombreTipoNomina,
+    tipoVinculacion:
+      nombreTipoNomina !== "—" ? nombreTipoNomina : (fila.tipo_vinculacion ?? ""),
     gradoAcademico: fila.formacion_academica ?? "No registra",
     fechaIngreso: fechaLegible(fila.fecha_ingreso),
     sueldoBase: numeroBackend(fila.sueldo_base),
     estado: mapearEstatus(fila.estatus),
     fechaNacimiento: fechaLegible(fila.fecha_nacimiento),
     genero: fila.genero ?? "",
+    lugarNacimiento: fila.lugar_nacimiento ?? "",
+    estadoCivil: fila.estado_civil ?? "",
     direccion: fila.direccion ?? "",
     telefono: fila.telefono ?? "",
     correo: fila.correo ?? "",
     banco: fila.banco ?? "",
     numeroCuenta: fila.numero_cuenta ?? "",
+    tipoCuenta: fila.tipo_cuenta ?? "",
     cargaFamiliar,
     tallas: {
       camisa: fila.talla_camisa || "—",
@@ -167,6 +179,7 @@ export function mapearEmpleado(
       calzado: fila.talla_zapatos || "—",
     },
     salud: {
+      tipoSangre: fila.tipo_sangre ?? "",
       enfermedades: enfermedad || "Ninguna",
       observaciones: fila.enfermedad_notas ?? "Sin observaciones",
       tieneEnfermedad: Boolean(fila.tiene_enfermedad) && enfermedad !== "",
@@ -198,16 +211,19 @@ export function empleadoAPayload(empleado: Empleado): Record<string, unknown> {
   ).length;
 
   const payload: Record<string, unknown> = {
-    cedula: empleado.cedula.trim(),
+    // La cédula es opcional: vacía se omite para que el backend guarde NULL.
+    cedula: empleado.cedula.trim() || null,
     nombres: empleado.nombres.trim(),
     apellidos: empleado.apellidos.trim(),
     estatus: empleado.estado === "Retirado" ? "Retirado" : "Activo",
-    tipo_vinculacion: empleado.tipoVinculacion || "Fijo",
     sueldo_base: Number(empleado.sueldoBase) || 0,
     genero: empleado.genero || "Masculino",
+    lugar_nacimiento: empleado.lugarNacimiento || null,
+    estado_civil: empleado.estadoCivil || null,
     formacion_academica: empleado.gradoAcademico || "No registra",
     banco: empleado.banco || null,
     numero_cuenta: empleado.numeroCuenta || null,
+    tipo_cuenta: empleado.tipoCuenta || null,
     direccion: empleado.direccion || null,
     telefono: empleado.telefono || null,
     correo: empleado.correo || null,
@@ -221,11 +237,19 @@ export function empleadoAPayload(empleado: Empleado): Record<string, unknown> {
       empleado.tallas.calzado === "—" ? null : empleado.tallas.calzado,
     tiene_enfermedad: Boolean(empleado.salud.detalle),
     enfermedad_detalle: empleado.salud.detalle || null,
+    tipo_sangre: empleado.salud.tipoSangre || null,
     enfermedad_notas: empleado.salud.notas || null,
     oficina_id: empleado.oficinaId || null,
     cargo_id: empleado.cargoId || null,
     tipo_nomina_id: empleado.tipoNominaId || null,
   };
+
+  // La vinculación viaja solo si coincide con el catálogo; si no se envía,
+  // el backend la deriva automáticamente del `tipo_nomina_id` seleccionado.
+  const vinculacion = (empleado.tipoVinculacion ?? "").trim();
+  if (vinculacion && vinculacion !== "—") {
+    payload.tipo_vinculacion = vinculacion;
+  }
 
   const ingreso = fechaISO(empleado.fechaIngreso);
   if (ingreso) payload.fecha_ingreso = ingreso;

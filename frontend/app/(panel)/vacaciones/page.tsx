@@ -311,7 +311,7 @@ export default function VacacionesPage() {
             </p>
           </div>
           <span className="hidden rounded-full border border-line bg-surface/60 px-3 py-1.5 text-xs font-medium text-muted sm:block">
-            Datos reales de `/api/{tab === "Disfrute" ? "vacaciones" : "bonos-vacacionales"}`
+            Registros oficiales
           </span>
         </div>
 
@@ -358,7 +358,7 @@ export default function VacacionesPage() {
                     </td>
                     <td className="table-cell">
                       <span className="block text-base font-medium text-ink">{registro.nombre}</span>
-                      <span className="mt-0.5 block text-xs text-muted">{registro.cedula}</span>
+                      <span className="mt-0.5 block text-xs text-muted">{registro.cedula || "—"}</span>
                     </td>
                     <td className="table-cell text-base text-muted">{registro.anio}</td>
                     {tab === "Disfrute" ? (
@@ -421,7 +421,7 @@ export default function VacacionesPage() {
                 No hay registros de {tab === "Disfrute" ? "disfrute" : "bonos vacacionales"}
               </p>
               <p className="mt-1 text-sm text-muted">
-                Registre una solicitud para verla aquí, tomada del backend.
+                Registre una solicitud para verla aquí.
               </p>
             </div>
           )}

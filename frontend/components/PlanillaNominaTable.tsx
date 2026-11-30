@@ -145,10 +145,10 @@ export default function PlanillaNominaTable({
                     className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 font-mono text-xs font-semibold text-orange-700 transition hover:bg-orange-50 hover:text-orange-800 dark:text-gold-light dark:hover:bg-gold/10 dark:hover:text-gold"
                   >
                     <Eye className="h-3.5 w-3.5 shrink-0" />
-                    <span>{c.cedula}</span>
+                    <span>{c.cedula || "—"}</span>
                   </button>
                 ) : (
-                  c.cedula
+                  c.cedula || "—"
                 )}
               </td>
               <td className={tdTexto}>{c.primerNombre}</td>

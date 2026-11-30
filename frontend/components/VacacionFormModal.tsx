@@ -171,7 +171,7 @@ export default function VacacionFormModal({
                 {activos.length === 0 && <option value="">Sin empleados activos</option>}
                 {activos.map((e) => (
                   <option key={e.id} value={e.id}>
-                    {nombreCompleto(e)} · {e.cedula}
+                    {nombreCompleto(e)} · {e.cedula || "—"}
                   </option>
                 ))}
               </select>

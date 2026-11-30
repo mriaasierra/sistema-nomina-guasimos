@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShieldCheck, X } from "lucide-react";
+import { X } from "lucide-react";
 import { navItems } from "@/lib/navigation";
 
 interface SidebarProps {
@@ -106,21 +106,6 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             );
           })}
         </nav>
-
-        {/* Pie del menú */}
-        <div className="border-t border-royal-800/60 p-4">
-          <div className="rounded-xl border border-royal-700/50 bg-royal-700/[0.06] p-3.5 dark:bg-royal-900/30">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-royal-700 dark:text-gold" />
-              <p className="text-sm font-semibold text-nav">
-                Sistema oficial
-              </p>
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-royal-700 dark:text-nav-muted">
-              Gestión integral de nómina y liquidaciones · Versión 1.0
-            </p>
-          </div>
-        </div>
       </aside>
     </>
   );

@@ -1,10 +1,19 @@
 ﻿"use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Loader2, Mail, Printer, ReceiptText, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Loader2,
+  Mail,
+  Printer,
+  ReceiptText,
+  X,
+} from "lucide-react";
 import LogoOficial from "@/components/LogoOficial";
 import ModalPortal from "@/components/ModalPortal";
 import PlanillaNominaTable from "@/components/PlanillaNominaTable";
+import { ApiError } from "@/lib/api";
+import { enviarReciboPorCorreo } from "@/lib/api/nomina";
 import { formatoMoneda, nombreCompleto, type CalculoNomina } from "@/lib/nomina";
 
 interface PayslipModalProps {
@@ -24,20 +33,13 @@ export default function PayslipModal({
 }: PayslipModalProps) {
   const [enviando, setEnviando] = useState(false);
   const [confirmandoCorreo, setConfirmandoCorreo] = useState(false);
-  const [correo, setCorreo] = useState(calculo?.empleado.correo ?? "");
-  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (temporizador.current) clearTimeout(temporizador.current);
-    };
-  }, []);
+  const [errorEnvio, setErrorEnvio] = useState("");
 
   useEffect(() => {
     if (!calculo) return;
-    setCorreo(calculo.empleado.correo);
     setConfirmandoCorreo(false);
     setEnviando(false);
+    setErrorEnvio("");
   }, [calculo]);
 
   useEffect(() => {
@@ -54,15 +56,29 @@ export default function PayslipModal({
   const { empleado } = calculo;
   const numeroRecibo = `RP-${empleado.id.replace("EMP-", "")}-${periodo.replace(/\D/g, "").slice(0, 6)}`;
 
-  const enviarCorreo = () => {
-    const destino = correo.trim();
-    if (!destino || enviando) return;
+  /**
+   * Envía el recibo al correo registrado del empleado vía
+   * `POST /pagos-historial/enviar-recibo`. El backend responde 400 si
+   * el empleado no tiene correo válido y 503 si el SMTP no está
+   * configurado; ambos casos se muestran aquí.
+   */
+  const enviarCorreo = async () => {
+    if (enviando || !empleado.correo) return;
     setEnviando(true);
-    temporizador.current = setTimeout(() => {
-      setEnviando(false);
+    setErrorEnvio("");
+    try {
+      const { destinatario } = await enviarReciboPorCorreo(calculo, periodo);
       setConfirmandoCorreo(false);
-      onEnviado(destino);
-    }, 900);
+      onEnviado(destinatario);
+    } catch (error) {
+      setErrorEnvio(
+        error instanceof ApiError
+          ? error.message
+          : "No se pudo enviar el recibo. Intente nuevamente.",
+      );
+    } finally {
+      setEnviando(false);
+    }
   };
 
   const desglose = [
@@ -148,7 +164,7 @@ export default function PayslipModal({
               <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 border-b border-slate-200 pb-5 text-sm sm:grid-cols-5">
                 {[
                   ["Empleado", nombreCompleto(empleado)],
-                  ["Cédula de identidad", empleado.cedula],
+                  ["Cédula de identidad", empleado.cedula || "—"],
                   ["Cargo", empleado.cargo],
                   ["Fecha de ingreso", empleado.fechaIngreso],
                   ["Correo electrónico", empleado.correo],
@@ -214,42 +230,65 @@ export default function PayslipModal({
           </div>
 
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/40 px-5 py-4">
-            {confirmandoCorreo ? (
-              <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-gold/40 bg-gold/[0.06] px-3 py-2">
-                <Mail className="h-4 w-4 shrink-0 text-orange-700 dark:text-gold-light" />
-                <label htmlFor="correo-recibo" className="text-xs font-semibold text-ink">
-                  Correo del empleado:
-                </label>
-                <input
-                  id="correo-recibo"
-                  type="email"
-                  value={correo}
-                  onChange={(e) => setCorreo(e.target.value)}
-                  className="min-w-[220px] flex-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink outline-none transition focus:border-gold/60"
-                />
-                <button
-                  type="button"
-                  onClick={enviarCorreo}
-                  disabled={enviando || !correo.trim()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-gold px-3 py-2 text-sm font-semibold text-navy-950 shadow-gold transition hover:bg-gold-light disabled:cursor-wait disabled:opacity-70"
-                >
-                  {enviando ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Mail className="h-4 w-4" />
-                  )}
-                  {enviando ? "Enviando..." : "Confirmar envío"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmandoCorreo(false)}
-                  disabled={enviando}
-                  className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink transition hover:border-gold/40 hover:text-gold disabled:opacity-60"
-                >
-                  Cancelar
-                </button>
+            {confirmandoCorreo && (
+              <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-gold/40 bg-gold/[0.06] px-3 py-2.5">
+                {empleado.correo ? (
+                  <>
+                    <Mail className="h-4 w-4 shrink-0 text-orange-700 dark:text-gold-light" />
+                    <div className="min-w-[200px] flex-1">
+                      <p className="text-xs font-semibold text-ink">
+                        Se enviará el recibo al correo registrado del empleado:
+                      </p>
+                      <p className="break-all text-sm font-medium text-ink">
+                        {empleado.correo}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={enviarCorreo}
+                      disabled={enviando}
+                      className="inline-flex items-center gap-2 rounded-lg bg-gold px-3 py-2 text-sm font-semibold text-navy-950 shadow-gold transition hover:bg-gold-light disabled:cursor-wait disabled:opacity-70"
+                    >
+                      {enviando ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Mail className="h-4 w-4" />
+                      )}
+                      {enviando ? "Enviando…" : "Confirmar envío"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmandoCorreo(false)}
+                      disabled={enviando}
+                      className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink transition hover:border-gold/40 hover:text-gold disabled:opacity-60"
+                    >
+                      Cancelar
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-300" />
+                    <p className="flex-1 text-sm text-rose-700 dark:text-rose-200">
+                      {nombreCompleto(empleado)} no tiene correo electrónico
+                      registrado. Actualice su ficha en el módulo de Personal.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmandoCorreo(false)}
+                      className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink transition hover:border-gold/40 hover:text-gold"
+                    >
+                      Cerrar
+                    </button>
+                  </>
+                )}
+                {errorEnvio && (
+                  <p className="w-full text-sm text-rose-700 dark:text-rose-200">
+                    {errorEnvio}
+                  </p>
+                )}
               </div>
-            ) : (
+            )}
+            {!confirmandoCorreo && (
               <p className="hidden text-xs text-muted sm:block">
                 Para imprimir, seleccione orientación horizontal.
               </p>
@@ -267,16 +306,26 @@ export default function PayslipModal({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-gold/40 hover:text-gold"
+                disabled={confirmandoCorreo}
+                className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-gold/40 hover:text-gold disabled:opacity-60"
               >
                 <Printer className="h-4 w-4" /> Imprimir recibo
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmandoCorreo(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-navy-950 shadow-gold transition hover:bg-gold-light"
+                onClick={() => {
+                  setErrorEnvio("");
+                  setConfirmandoCorreo(true);
+                }}
+                disabled={enviando}
+                className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-navy-950 shadow-gold transition hover:bg-gold-light disabled:cursor-wait disabled:opacity-70"
               >
-                <Mail className="h-4 w-4" /> Enviar al correo
+                {enviando ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Mail className="h-4 w-4" />
+                )}
+                {enviando ? "Enviando…" : "Enviar por correo"}
               </button>
             </div>
           </div>

@@ -62,6 +62,7 @@ const schemas = {
       correo: str(200),
       banco: str(100),
       numero_cuenta: str(50),
+      tipo_cuenta: str(50),
       formacion_academica: str(200),
       hijos_menores: int(0),
       hijos_detalle: json,
@@ -73,8 +74,11 @@ const schemas = {
       talla_pantalon: str(20),
       talla_camisa: str(20),
       talla_zapatos: str(20),
+      tipo_sangre: str(10),
       enfermedad_notas: str(1000),
       genero: str(30),
+      lugar_nacimiento: str(300),
+      estado_civil: str(50),
       antiguedad_otras_instituciones: int(0),
       municipio: str(100),
       parroquia: str(100),
@@ -87,12 +91,11 @@ const schemas = {
       nivel_tabulador: str(100),
       tiene_hijos: bool,
     },
+    // La cédula es opcional: si se envía, se valida como cadena corta.
     requiredOnCreate: [
-      "cedula",
       "nombres",
       "apellidos",
       "fecha_ingreso",
-      "tipo_vinculacion",
     ],
   },
 
@@ -146,6 +149,39 @@ const schemas = {
       "empleado_id",
       "periodo_id",
       "sueldo_base_historico",
+    ],
+  },
+
+  /**
+   * Envío individual del recibo de pago por correo. Los montos llegan
+   * cerrados a 2 decimales desde la planilla; el backend solo valida
+   * y busca al empleado registrado para obtener su correo.
+   */
+  envioRecibo: {
+    fields: {
+      empleado_id: uuid,
+      periodo: str(200),
+      fecha_ingreso: str(20),
+      cargo: str(200),
+      quincena: num(0),
+      prima_profesionalizacion: num(0),
+      prima_antiguedad: num(0),
+      prima_por_hijo: num(0),
+      monto_a_otorgar: num(0),
+      pago_mensual: num(0),
+      sso: num(0),
+      pje: num(0),
+      faov: num(0),
+      tss: num(0),
+      total_deducciones: num(0),
+      monto_a_pagar: num(0),
+    },
+    requiredOnCreate: [
+      "empleado_id",
+      "periodo",
+      "monto_a_otorgar",
+      "total_deducciones",
+      "monto_a_pagar",
     ],
   },
 
