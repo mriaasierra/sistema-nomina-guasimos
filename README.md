@@ -22,7 +22,7 @@ Sistema web para administrar el personal, la nómina quincenal, las vacaciones y
 | Capa | Tecnología |
 |---|---|
 | **Frontend** | Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 3 · lucide-react |
-| **Backend** | Node.js 18+ · Express 4 · JWT (`jsonwebtoken`) + `bcryptjs` · `helmet` · `cors` · `morgan` · envío de correos por API HTTP (Resend/Brevo) |
+| **Backend** | Node.js 18+ · Express 4 · JWT (`jsonwebtoken`) + `bcryptjs` · `helmet` · `cors` · `morgan` · `nodemailer` (SMTP) · desplegable en Vercel serverless (`api/index.js`) |
 | **Base de datos** | PostgreSQL 17 con extensión `pgcrypto` (UUID) — 15 tablas |
 | **Cliente HTTP** | `frontend/lib/api.ts`: inyecta `Authorization: Bearer`, desenvuelve `{ ok, data, meta }` y ante `401` limpia la sesión y redirige a `/login` |
 
@@ -33,6 +33,9 @@ Sistema web para administrar el personal, la nómina quincenal, las vacaciones y
 ```text
 sistema-nomina-guasimos/
 ├── README.md
+├── package.json                    # Raíz del despliegue: dependencias para la función de Vercel
+├── vercel.json                     # Rewrites: /api/(.*), /api, /health y /health/db → /api/index.js
+├── api/index.js                    # ★ Entrada serverless de Vercel: exporta el app Express del backend
 │
 ├── frontend/                          # Aplicación Next.js (puerto 3000)
 │   ├── middleware.ts                  # Protege las rutas del panel vía cookie marcadora de sesión
@@ -86,7 +89,7 @@ sistema-nomina-guasimos/
         │   ├── empleado.controller.js #   deriva tipo_vinculacion del tipo de nómina
         │   └── pagoHistorial.controller.js  # incluye enviarRecibo (correo)
         ├── routes/                    # index.js monta todo bajo /api con JWT; un router por entidad
-        ├── services/mail.service.js   # ★ Envío por API HTTP (Resend/Brevo) + plantilla del recibo (HTML y texto)
+        ├── services/mail.service.js   # ★ nodemailer (SMTP, timeouts explícitos) + plantilla del recibo (HTML y texto)
         ├── utils/                     # jwt.js · password.js (bcrypt) · response.js · httpError.js
         └── scripts/
             ├── initDb.js              # ★ Aplica schema.sql + seeds (tipos de nómina) + migraciones
@@ -128,10 +131,11 @@ sistema-nomina-guasimos/
 - **Precisión decimal**: ningún concepto se redondea por separado; los valores exactos se mantienen en cadena y cada total se cierra a 2 decimales una sola vez (coincide con la planilla impresa).
 - **Procesar** crea el periodo (`POST /api/nominas-periodos`) y un pago por empleado (`POST /api/pagos-historial`) con su `desglose_calculo` y snapshot del empleado.
 
-### Recibo de pago por correo
+### Recibo de pago por correo (nodemailer)
 
 - `POST /api/pagos-historial/enviar-recibo` recibe el desglose cerrado del recibo y **busca al empleado en la base** para usar su **correo registrado**.
-- Respuestas claras: `400` si el empleado no tiene correo (o es inválido), `503` si la API de correo no está configurada, `502` ante rechazo o fallo de red y `504` si excede el timeout (8–10 s), sin dejar la petición colgada.
+- `POST /api/pagos-historial/enviar-recibos` envía **por lote** todos los recibos de un periodo procesado (`{ "periodo_id": "<uuid>" }`), iterando de forma secuencial y controlada: un fallo por destinatario no tumba el lote y la respuesta detalla `{ enviados, fallidos, resultados }`.
+- Respuestas claras: `400` si el empleado no tiene correo (o es inválido), `503` si el SMTP no está configurado, `502` si el envío falla y `504` si el servidor de correo no responde a tiempo — el transporte nodemailer lleva **timeouts explícitos** (`connectionTimeout`/`greetingTimeout` 10 s, `socketTimeout` 12 s), así que ninguna petición queda colgada.
 - `services/mail.service.js` genera el correo institucional (HTML + texto plano) con datos del trabajador, asignaciones, deducciones y neto.
 - En el recibo individual (`PayslipModal`), "Enviar por correo" muestra el correo registrado, el estado "Enviando…" y el resultado.
 
@@ -179,14 +183,11 @@ Edite `backend/.env`:
 | `CORS_ORIGIN` | Origen permitido del frontend (varios, separados por coma) | `http://localhost:3000` |
 | `JWT_SECRET` | Secreto de firma (mín. 32 caracteres, genérelo con `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`) | — |
 | `JWT_EXPIRES_IN` | Vigencia del token | `8h` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | (Opcional, solo local) servidor de correo (`secure=true` solo en puerto 465) | `smtp.gmail.com` / `587` / `false` |
-| `SMTP_USER` / `SMTP_PASS` | (Opcional, solo local) credenciales SMTP | — |
-| `MAIL_PROVIDER` | API transaccional para los recibos: `resend` (default) o `brevo` | `resend` |
-| `RESEND_API_KEY` / `BREVO_API_KEY` | Clave de la API de correo (según proveedor) | — |
-| `MAIL_FROM` / `SMTP_FROM` | Remitente institucional usado también por la API (Resend exige dominio verificado; para pruebas sirve `Nómina <onboarding@resend.dev>`) | — |
-| `MAIL_TIMEOUT_MS` | Límite de espera del envío por API (8–10 s recomendado) | `10000` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | Servidor de correo para los recibos (`secure=true` solo en puerto 465; en Vercel use 465 o 587) | `smtp.gmail.com` / `587` / `false` |
+| `SMTP_USER` / `SMTP_PASS` | Credenciales SMTP (en Gmail: contraseña de aplicación) | — |
+| `SMTP_FROM` | Remitente institucional (si se omite, se usa `SMTP_USER`) | `"Alcaldía de Guásimos · Nómina <nomina@guasimos.gob.ve>"` |
 
-> **Envío de correos en producción (Render):** los puertos SMTP (25/465/587) están bloqueados en Render, por lo que los recibos se envían por **API HTTP transaccional** (Resend o Brevo) con timeout corto — el transporte nodemailer queda comentado en `src/services/mail.service.js` con instrucciones para reactivarlo en local. Sin las variables de correo, el endpoint responde `503` sin romper el resto de la API.
+> **Despliegue en Vercel (serverless):** la raíz del repo contiene `api/index.js` (exporta el app Express), `vercel.json` (rewrites de `/api/(.*)`, `/api`, `/health` y `/health/db` hacia la función) y un `package.json` raíz con las dependencias. Configure las variables de entorno en el dashboard de Vercel (use `DATABASE_URL` de Supabase con `?sslmode=require` y `CORS_ORIGIN` con la URL del frontend desplegado). El ejecutor local no cambia: `backend/src/server.js` sigue siendo el runner de `npm run dev` / `npm start`, y nunca se ejecuta en serverless. Sin variables SMTP, el envío de recibos responde `503` sin romper el resto de la API.
 
 Inicialice la base y arranque:
 

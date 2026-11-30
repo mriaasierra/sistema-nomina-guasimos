@@ -8,6 +8,7 @@ const schemas = require("../middlewares/validationSchemas");
 const router = Router();
 const schema = schemas.pagosHistorial;
 const schemaRecibo = schemas.envioRecibo;
+const schemaLote = schemas.envioRecibosLote;
 
 router.get(
   "/empleado/:empleadoId",
@@ -35,6 +36,14 @@ router.post(
   "/enviar-recibo",
   validateBody(schemaRecibo.fields, schemaRecibo.requiredOnCreate),
   controller.enviarRecibo,
+);
+
+// Envío por lote: todos los recibos de un periodo, con errores
+// por destinatario y sin tumbar el lote.
+router.post(
+  "/enviar-recibos",
+  validateBody(schemaLote.fields, schemaLote.requiredOnCreate),
+  controller.enviarRecibosLote,
 );
 
 router.get("/:id", validateIdParam("id", "uuid"), controller.getById);

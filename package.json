@@ -1,0 +1,27 @@
+{
+  "name": "sistema-nomina-guasimos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema de Nómina · Alcaldía Bolivariana del Municipio Guásimos. Raíz del despliegue: la función serverless de Vercel (api/index.js) sirve el backend Express de backend/src.",
+  "main": "api/index.js",
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "scripts": {
+    "dev": "npm --prefix backend run dev",
+    "start": "npm --prefix backend run start",
+    "db:init": "npm --prefix backend run db:init",
+    "set-password": "npm --prefix backend run set-password"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.10.0",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.13.1"
+  }
+}

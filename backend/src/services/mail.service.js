@@ -1,69 +1,13 @@
 "use strict";
 
-/* ============================================================
- * TRANSPORTE SMTP CON NODEMAILER — COMENTADO
- * ============================================================
- * Se comentó porque Render bloquea los puertos SMTP salientes
- * (25/465/587): el transporte quedaba colgado en "Connection
- * timeout" y la petición del frontend se quedaba en "Enviando…".
- *
- * Para reactivarlo en LOCAL (donde SMTP sí funciona):
- *   1. Descomente la línea `const nodemailer = require("nodemailer")`.
- *   2. Descomente `smtpConfigurado`, `remitente` y `enviarCorreoSMTP`.
- *   3. En `enviarCorreo`, reemplace la llamada a `enviarPorApi(...)`
- *      por `enviarCorreoSMTP(...)`.
- *   4. Configure SMTP_HOST / SMTP_PORT / SMTP_SECURE / SMTP_USER /
- *      SMTP_PASS / SMTP_FROM en el .env del backend.
- * ============================================================ */
+/**
+ * Envío de recibos de nómina por correo con nodemailer (SMTP).
+ * Funciona igual en local y en Vercel (serverless): el transporte se
+ * crea por envío, sin estado persistente, y con timeouts explícitos
+ * para que ninguna petición quede colgada en "Connection timeout".
+ */
 
-// const nodemailer = require("nodemailer");
-
-// /** ¿El backend tiene credenciales SMTP suficientes para enviar correo? */
-// function smtpConfigurado() {
-//   return Boolean(env.smtp.host && env.smtp.user && env.smtp.pass);
-// }
-
-// function remitente() {
-//   return env.smtp.from || env.smtp.user;
-// }
-
-// /**
-//  * Envía un correo HTML+texto con nodemailer (SMTP directo).
-//  * Lanza HttpError(503) si el SMTP no está configurado.
-//  */
-// async function enviarCorreoSMTP({ to, subject, html, text }) {
-//   if (!smtpConfigurado()) {
-//     throw new HttpError(
-//       503,
-//       "Servicio de correo no configurado. Defina SMTP_HOST, SMTP_USER y SMTP_PASS en el archivo .env del backend.",
-//     );
-//   }
-
-//   const transporter = nodemailer.createTransport({
-//     host: env.smtp.host,
-//     port: env.smtp.port,
-//     secure: env.smtp.secure,
-//     auth: { user: env.smtp.user, pass: env.smtp.pass },
-//   });
-
-//   try {
-//     const info = await transporter.sendMail({
-//       from: remitente(),
-//       to,
-//       subject,
-//       html,
-//       text,
-//     });
-//     return { destinatario: to, messageId: info.messageId };
-//   } catch (error) {
-//     throw new HttpError(
-//       502,
-//       `No se pudo enviar el correo a ${to}: ${error.message}`,
-//     );
-//   }
-// }
-/* ============ FIN DEL TRANSPORTE SMTP COMENTADO ============ */
-
+const nodemailer = require("nodemailer");
 const env = require("../config/env");
 const { HttpError } = require("../utils/httpError");
 
@@ -89,134 +33,78 @@ function escapearHTML(texto) {
 }
 
 /**
- * Envío transaccional por API HTTP (HTTPS + fetch), con timeout corto
- * para que la petición nunca cuelgue el frontend ("Enviando…").
- * Proveedor según `MAIL_PROVIDER`: 'resend' (default) o 'brevo'.
+ * Transporte SMTP con timeouts explícitos (en milisegundos) para que
+ * ningún envío bloquee la petición indefinidamente — ni en local ni en
+ * el entorno serverless de Vercel:
+ *   connectionTimeout → máximo para establecer la conexión TCP.
+ *   greetingTimeout   → máximo esperando el saludo del servidor.
+ *   socketTimeout     → máximo de inactividad sobre el socket abierto.
  */
+const TIMEOUTS_TRANSPORTE = {
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 12_000,
+};
 
-/** ¿Hay credenciales de la API de correo y remitente configurados? */
-function correoConfigurado() {
-  if (!env.mail.from) return false;
-  if (env.mail.provider === "brevo") return Boolean(env.mail.brevoApiKey);
-  return Boolean(env.mail.resendApiKey);
+/** ¿El backend tiene credenciales SMTP suficientes para enviar correo? */
+function smtpConfigurado() {
+  return Boolean(env.smtp.host && env.smtp.user && env.smtp.pass);
 }
 
-/** Remitente institucional ("Nombre <correo@dominio>" o correo simple). */
+/** Remitente institucional; si se omite SMTP_FROM se usa SMTP_USER. */
 function remitente() {
-  return env.mail.from;
-}
-
-/** POST JSON con límite de espera: 504 al agotarse, 502 ante rechazo/error. */
-async function postJson(url, headers, cuerpo) {
-  const controlador = new AbortController();
-  const temporizador = setTimeout(
-    () => controlador.abort(),
-    env.mail.timeoutMs,
-  );
-
-  try {
-    const respuesta = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(cuerpo),
-      signal: controlador.signal,
-    });
-
-    if (!respuesta.ok) {
-      let detalle = `${respuesta.status} ${respuesta.statusText}`;
-      try {
-        const errorApi = await respuesta.json();
-        detalle =
-          errorApi.message ||
-          (Array.isArray(errorApi.errors) && errorApi.errors[0]?.message) ||
-          JSON.stringify(errorApi);
-      } catch {
-        /* respuesta sin cuerpo JSON: se conserva el statusText */
-      }
-      throw new HttpError(
-        502,
-        `La API de correo (${env.mail.provider}) rechazó el envío: ${detalle}`,
-      );
-    }
-
-    return respuesta.json().catch(() => ({}));
-  } catch (error) {
-    if (error instanceof HttpError) throw error;
-    if (error.name === "AbortError") {
-      throw new HttpError(
-        504,
-        `El envío del correo excedió el tiempo de espera de ${Math.round(
-          env.mail.timeoutMs / 1000,
-        )} s. Verifique la conectividad de la API de correo e intente nuevamente.`,
-      );
-    }
-    throw new HttpError(
-      502,
-      `No se pudo conectar con la API de correo (${env.mail.provider}): ${error.message}`,
-    );
-  } finally {
-    clearTimeout(temporizador);
-  }
-}
-
-/** Resend → POST https://api.resend.com/emails (Authorization: Bearer). */
-async function enviarPorResend({ to, subject, html, text }) {
-  const datos = await postJson(
-    "https://api.resend.com/emails",
-    { Authorization: `Bearer ${env.mail.resendApiKey}` },
-    { from: remitente(), to: [to], subject, html, text },
-  );
-  return { messageId: datos.id ?? null };
-}
-
-/** Divide "Nombre <correo@dom>" en las partes que exige Brevo. */
-function separarRemitente(from) {
-  const coincidencia = /^"?"([^"<]*?)"?\s*<([^>]+)>$/.exec(from.trim());
-  if (coincidencia) {
-    return {
-      email: coincidencia[2].trim(),
-      name: coincidencia[1].trim() || undefined,
-    };
-  }
-  return { email: from.trim(), name: undefined };
-}
-
-/** Brevo → POST https://api.brevo.com/v3/smtp/email (header api-key). */
-async function enviarPorBrevo({ to, subject, html, text }) {
-  const { email, name } = separarRemitente(remitente());
-  const datos = await postJson(
-    "https://api.brevo.com/v3/smtp/email",
-    { "api-key": env.mail.brevoApiKey },
-    {
-      sender: { email, ...(name ? { name } : {}) },
-      to: [{ email: to }],
-      subject,
-      htmlContent: html,
-      textContent: text,
-    },
-  );
-  return { messageId: datos.messageId ?? null };
+  return env.smtp.from || env.smtp.user;
 }
 
 /**
- * Envía el correo (mismo asunto/HTML/texto) por la API HTTP configurada.
- * Lanza HttpError(503) si no hay credenciales, 504 si excede el timeout
- * y 502 ante rechazo o fallo de red. Nunca queda pendiente indefinido.
+ * Envía un correo HTML+texto con nodemailer.
+ * El transporte se crea por envío (sin estado persistente, apto para
+ * serverless) y con los timeouts de `TIMEOUTS_TRANSPORTE`.
+ * Lanza HttpError(503) si el SMTP no está configurado y HttpError(502)
+ * si el envío falla, con mensajes claros para el frontend.
  */
 async function enviarCorreo({ to, subject, html, text }) {
-  if (!correoConfigurado()) {
+  if (!smtpConfigurado()) {
     throw new HttpError(
       503,
-      "Servicio de correo no configurado. Defina MAIL_PROVIDER, RESEND_API_KEY (o BREVO_API_KEY) y SMTP_FROM en el archivo .env del backend.",
+      "Servicio de correo no configurado. Defina SMTP_HOST, SMTP_USER y SMTP_PASS en el archivo .env del backend.",
     );
   }
 
-  const resultado =
-    env.mail.provider === "brevo"
-      ? await enviarPorBrevo({ to, subject, html, text })
-      : await enviarPorResend({ to, subject, html, text });
+  const transporter = nodemailer.createTransport({
+    host: env.smtp.host,
+    port: env.smtp.port,
+    secure: env.smtp.secure,
+    auth: { user: env.smtp.user, pass: env.smtp.pass },
+    ...TIMEOUTS_TRANSPORTE,
+  });
 
-  return { destinatario: to, messageId: resultado.messageId };
+  try {
+    const info = await transporter.sendMail({
+      from: remitente(),
+      to,
+      subject,
+      html,
+      text,
+    });
+    return { destinatario: to, messageId: info.messageId };
+  } catch (error) {
+    const esTimeout =
+      error.message &&
+      (error.message.includes("timed out") ||
+        error.message.includes("Greeting never received"));
+    // nodemailer a veces deja `message` vacío y el detalle va en `code`.
+    const detalle =
+      error.message ||
+      [error.code, error.command].filter(Boolean).join(" · ") ||
+      "error de conexión con el servidor de correo";
+    throw new HttpError(
+      esTimeout ? 504 : 502,
+      esTimeout
+        ? `El servidor de correo no respondió a tiempo (límite de ${TIMEOUTS_TRANSPORTE.connectionTimeout / 1000} s). Intente nuevamente.`
+        : `No se pudo enviar el correo a ${to}: ${detalle}`,
+    );
+  }
 }
 
 /**
@@ -344,7 +232,7 @@ function construirCorreoRecibo(empleado, recibo) {
 
 module.exports = {
   RE_CORREO,
-  correoConfigurado,
+  smtpConfigurado,
   enviarCorreo,
   construirCorreoRecibo,
 };

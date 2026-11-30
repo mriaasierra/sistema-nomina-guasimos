@@ -13,6 +13,10 @@ const errorHandler = require("./middlewares/errorHandler");
 
 const app = express();
 
+// Detrás del proxy de Vercel: permite leer la IP real del cliente
+// (morgan/auditoría). Inofensivo en ejecución local directa.
+app.set("trust proxy", 1);
+
 app.disable("x-powered-by");
 
 app.use(helmet());

@@ -185,6 +185,14 @@ const schemas = {
     ],
   },
 
+  /** Envío por lote de los recibos de un periodo procesado. */
+  envioRecibosLote: {
+    fields: {
+      periodo_id: uuid,
+    },
+    requiredOnCreate: ["periodo_id"],
+  },
+
   vacaciones: {
     fields: {
       empleado_id: uuid,

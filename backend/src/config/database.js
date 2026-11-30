@@ -3,6 +3,13 @@
 const { Pool } = require("pg");
 const env = require("./env");
 
+// El pool vive a nivel de módulo: en serverless (Vercel) la lambda
+// reutiliza la misma instancia entre invocaciones en caliente, y en
+// local la comparte todo el proceso. Nunca se cierra tras cada petición
+// (eso haría una conexión nueva por request); solo lo cierra
+// `closePool()` en el apagado ordenado de `server.js`.
+// Para Supabase en producción use `DATABASE_URL` con `?sslmode=require`
+// (o defina `DB_SSL=true`).
 const poolConfig = env.database.connectionString
   ? { connectionString: env.database.connectionString }
   : {
