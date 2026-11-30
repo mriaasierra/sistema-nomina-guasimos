@@ -42,6 +42,21 @@ const env = {
     pass: process.env.SMTP_PASS || "",
     from: process.env.SMTP_FROM || "",
   },
+  /**
+   * Envío transaccional por API HTTP (Resend o Brevo).
+   * En producción (Render) los puertos SMTP están bloqueados, por lo que
+   * el correo se envía por HTTPS con un timeout corto.
+   */
+  mail: {
+    /** 'resend' (por defecto) o 'brevo'. */
+    provider: (process.env.MAIL_PROVIDER || "resend").toLowerCase(),
+    resendApiKey: process.env.RESEND_API_KEY || "",
+    brevoApiKey: process.env.BREVO_API_KEY || "",
+    /** Remitente institucional; se usa igual para la API HTTP. */
+    from: process.env.MAIL_FROM || process.env.SMTP_FROM || "",
+    /** Límite de espera del envío en milisegundos (8–10 s recomendado). */
+    timeoutMs: toNumber(process.env.MAIL_TIMEOUT_MS, 10000),
+  },
 };
 
 module.exports = env;

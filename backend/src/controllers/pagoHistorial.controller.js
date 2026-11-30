@@ -8,7 +8,7 @@ const PagoHistorial = require("../models/pagoHistorial.model");
 const Empleado = require("../models/empleado.model");
 const {
   RE_CORREO,
-  smtpConfigurado,
+  correoConfigurado,
   enviarCorreo,
   construirCorreoRecibo,
 } = require("../services/mail.service");
@@ -72,10 +72,10 @@ module.exports = {
       );
     }
 
-    if (!smtpConfigurado()) {
+    if (!correoConfigurado()) {
       throw new HttpError(
         503,
-        "Servicio de correo no configurado. Defina SMTP_HOST, SMTP_USER y SMTP_PASS en el archivo .env del backend.",
+        "Servicio de correo no configurado. Defina MAIL_PROVIDER, RESEND_API_KEY (o BREVO_API_KEY) y SMTP_FROM en el archivo .env del backend.",
       );
     }
 

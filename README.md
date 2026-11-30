@@ -22,7 +22,7 @@ Sistema web para administrar el personal, la nómina quincenal, las vacaciones y
 | Capa | Tecnología |
 |---|---|
 | **Frontend** | Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 3 · lucide-react |
-| **Backend** | Node.js 18+ · Express 4 · JWT (`jsonwebtoken`) + `bcryptjs` · `helmet` · `cors` · `morgan` · `nodemailer` |
+| **Backend** | Node.js 18+ · Express 4 · JWT (`jsonwebtoken`) + `bcryptjs` · `helmet` · `cors` · `morgan` · envío de correos por API HTTP (Resend/Brevo) |
 | **Base de datos** | PostgreSQL 17 con extensión `pgcrypto` (UUID) — 15 tablas |
 | **Cliente HTTP** | `frontend/lib/api.ts`: inyecta `Authorization: Bearer`, desenvuelve `{ ok, data, meta }` y ante `401` limpia la sesión y redirige a `/login` |
 
@@ -86,7 +86,7 @@ sistema-nomina-guasimos/
         │   ├── empleado.controller.js #   deriva tipo_vinculacion del tipo de nómina
         │   └── pagoHistorial.controller.js  # incluye enviarRecibo (correo)
         ├── routes/                    # index.js monta todo bajo /api con JWT; un router por entidad
-        ├── services/mail.service.js   # ★ nodemailer + plantilla del recibo (HTML y texto)
+        ├── services/mail.service.js   # ★ Envío por API HTTP (Resend/Brevo) + plantilla del recibo (HTML y texto)
         ├── utils/                     # jwt.js · password.js (bcrypt) · response.js · httpError.js
         └── scripts/
             ├── initDb.js              # ★ Aplica schema.sql + seeds (tipos de nómina) + migraciones
@@ -131,7 +131,7 @@ sistema-nomina-guasimos/
 ### Recibo de pago por correo
 
 - `POST /api/pagos-historial/enviar-recibo` recibe el desglose cerrado del recibo y **busca al empleado en la base** para usar su **correo registrado**.
-- Respuestas claras: `400` si el empleado no tiene correo (o es inválido), `503` si el SMTP no está configurado, `502` si el envío falla.
+- Respuestas claras: `400` si el empleado no tiene correo (o es inválido), `503` si la API de correo no está configurada, `502` ante rechazo o fallo de red y `504` si excede el timeout (8–10 s), sin dejar la petición colgada.
 - `services/mail.service.js` genera el correo institucional (HTML + texto plano) con datos del trabajador, asignaciones, deducciones y neto.
 - En el recibo individual (`PayslipModal`), "Enviar por correo" muestra el correo registrado, el estado "Enviando…" y el resultado.
 
@@ -179,11 +179,14 @@ Edite `backend/.env`:
 | `CORS_ORIGIN` | Origen permitido del frontend (varios, separados por coma) | `http://localhost:3000` |
 | `JWT_SECRET` | Secreto de firma (mín. 32 caracteres, genérelo con `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`) | — |
 | `JWT_EXPIRES_IN` | Vigencia del token | `8h` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | Servidor de correo para los recibos (`secure=true` solo en puerto 465) | `smtp.gmail.com` / `587` / `false` |
-| `SMTP_USER` / `SMTP_PASS` | Credenciales SMTP (en Gmail: contraseña de aplicación) | — |
-| `SMTP_FROM` | Remitente institucional (si se omite, se usa `SMTP_USER`) | `"Alcaldía de Guásimos · Nómina <nomina@guasimos.gob.ve>"` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | (Opcional, solo local) servidor de correo (`secure=true` solo en puerto 465) | `smtp.gmail.com` / `587` / `false` |
+| `SMTP_USER` / `SMTP_PASS` | (Opcional, solo local) credenciales SMTP | — |
+| `MAIL_PROVIDER` | API transaccional para los recibos: `resend` (default) o `brevo` | `resend` |
+| `RESEND_API_KEY` / `BREVO_API_KEY` | Clave de la API de correo (según proveedor) | — |
+| `MAIL_FROM` / `SMTP_FROM` | Remitente institucional usado también por la API (Resend exige dominio verificado; para pruebas sirve `Nómina <onboarding@resend.dev>`) | — |
+| `MAIL_TIMEOUT_MS` | Límite de espera del envío por API (8–10 s recomendado) | `10000` |
 
-> Sin variables SMTP, el resto de la API funciona con normalidad; solo el envío de recibos responde `503`.
+> **Envío de correos en producción (Render):** los puertos SMTP (25/465/587) están bloqueados en Render, por lo que los recibos se envían por **API HTTP transaccional** (Resend o Brevo) con timeout corto — el transporte nodemailer queda comentado en `src/services/mail.service.js` con instrucciones para reactivarlo en local. Sin las variables de correo, el endpoint responde `503` sin romper el resto de la API.
 
 Inicialice la base y arranque:
 
