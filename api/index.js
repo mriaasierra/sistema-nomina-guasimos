@@ -3,6 +3,15 @@
 /**
  * Punto de entrada serverless para Vercel.
  *
+ * IMPORTANTE — modo de despliegue: este proyecto se despliega como
+ * funciones serverless (framework "Other"), NO como "backend Node".
+ * El `vercel.json` raíz declara `"framework": null` para forzar el
+ * modo Other y evitar que la autodetección de Vercel use el builder
+ * de backends (que busca `app`/`index`/`server` en la raíz o `src/`,
+ * ignora `api/index.js` y falla con "No entrypoint found").
+ * Si crea el proyecto a mano en el dashboard, ponga también allí
+ * Framework Preset = "Other" y Root Directory = raíz del repo.
+ *
  * Vercel ejecuta este archivo como función (`api/index.js`) y le delega
  * TODAS las peticiones HTTP mediante los rewrites de `vercel.json`
  * (`/api/(.*)`, `/api`, `/health` y `/health/db`). El Express de
