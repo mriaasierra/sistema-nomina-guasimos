@@ -8,19 +8,14 @@ const schemaPath = path.resolve(__dirname, "../../database/schema.sql");
 
 /**
  * Catálogo inicial de tipos de nómina, que en la UI se muestra como
- * "Tipo de vinculación" (Fijo, Contratado, Obrero y Comisión de servicio).
+ * "Tipo de vinculación" (Empleado, Obrero y Comisión de servicio).
  * La siembra es idempotente: respeta registros existentes.
  */
 const TIPOS_NOMINA_INICIALES = [
   {
-    codigo: "FIJO",
-    nombre: "Fijo",
-    descripcion: "Personal fijo de nómina regular",
-  },
-  {
-    codigo: "CONTRATADO",
-    nombre: "Contratado",
-    descripcion: "Personal bajo contrato de servicios",
+    codigo: "EMPLEADO",
+    nombre: "Empleado",
+    descripcion: "Personal empleado de nómina regular",
   },
   {
     codigo: "OBRERO",
@@ -51,6 +46,79 @@ async function seedTiposNomina() {
   console.log(
     `[db:init] Catálogo de tipos de nómina verificado (${TIPOS_NOMINA_INICIALES.length} registros).`,
   );
+}
+
+/**
+ * Regla definitiva de vinculación (acordada con el Ing. Julio César
+ * Pérez González): "Fijo" y "Contratado" se unifican en un único tipo
+ * "Empleado". Idempotente y protegida:
+ *
+ *  1. La fila FIJO se RENOMBRA a EMPLEADO conservando su id: los
+ *     empleados fijos heredan el cambio solos (su FK no se toca).
+ *  2. Los empleados CONTRATADO pasan a apuntar a EMPLEADO.
+ *  3. El texto histórico `tipo_vinculacion` ("Fijo"/"Contratado")
+ *     se normaliza a "Empleado".
+ *  4. La fila CONTRATADO se retira del catálogo SOLO si ya ningún
+ *     empleado la referencia (guard NOT EXISTS; la FK es RESTRICT).
+ *
+ * "Obrero" y "Comisión de servicio" no se tocan: sus empleados, su
+ * estado en el directorio y la exclusión de nómina quedan intactos.
+ */
+async function migrarVinculacionEmpleado() {
+  // 1) Renombra FIJO → EMPLEADO sin cambiar el id de la fila.
+  const renombrado = await pool.query(
+    `UPDATE public.tipos_nomina
+     SET codigo = 'EMPLEADO', nombre = 'Empleado',
+         descripcion = 'Personal empleado de nómina regular'
+     WHERE codigo = 'FIJO'
+       AND NOT EXISTS (
+         SELECT 1 FROM public.tipos_nomina WHERE codigo = 'EMPLEADO'
+       )`,
+  );
+
+  // 2) Empleados CONTRATADO y FIJO (si el renombre no aplicó porque
+  //    EMPLEADO ya existía) pasan a apuntar a EMPLEADO.
+  const movidos = await pool.query(
+    `UPDATE public.empleados e
+     SET tipo_nomina_id = t.id
+     FROM public.tipos_nomina t
+     WHERE t.codigo = 'EMPLEADO'
+       AND e.tipo_nomina_id IN (
+         SELECT id FROM public.tipos_nomina
+         WHERE codigo IN ('CONTRATADO', 'FIJO')
+       )`,
+  );
+
+  // 3) Normaliza el texto histórico de vinculación.
+  const textos = await pool.query(
+    `UPDATE public.empleados
+     SET tipo_vinculacion = 'Empleado'
+     WHERE tipo_vinculacion IN ('Fijo', 'Contratado')`,
+  );
+
+  // 4) Retira CONTRATADO y FIJO del catálogo solo si ya ningún empleado
+  //    los referencia (guard NOT EXISTS; la FK es ON DELETE RESTRICT).
+  const retirado = await pool.query(
+    `DELETE FROM public.tipos_nomina
+     WHERE codigo IN ('CONTRATADO', 'FIJO')
+       AND NOT EXISTS (
+         SELECT 1 FROM public.empleados
+         WHERE tipo_nomina_id = tipos_nomina.id
+       )`,
+  );
+
+  if (
+    renombrado.rowCount ||
+    movidos.rowCount ||
+    textos.rowCount ||
+    retirado.rowCount
+  ) {
+    console.log(
+      `[db:init] Vinculación unificada: tipo renombrado (${renombrado.rowCount}), ` +
+        `empleados movidos (${movidos.rowCount}), textos normalizados ` +
+        `(${textos.rowCount}), catálogo retirado (${retirado.rowCount}).`,
+    );
+  }
 }
 
 /**
@@ -145,6 +213,7 @@ async function main() {
   console.log("[db:init] Esquema aplicado correctamente.");
 
   await seedTiposNomina();
+  await migrarVinculacionEmpleado();
   await migrarCargoSecretaria();
   await seedCargos();
   await migrarCargoEmpleadoFijo();

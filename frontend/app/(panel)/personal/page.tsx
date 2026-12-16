@@ -78,12 +78,10 @@ function claseTipoNomina(tipo: string): string {
   if (valor.includes("obrer")) {
     return "border-violet-500/25 bg-violet-500/10 text-violet-300";
   }
-  if (valor.includes("contrat")) {
-    return "border-sky-500/25 bg-sky-500/10 text-sky-300";
-  }
-  if (valor.includes("fijo")) {
+  if (valor.includes("empleado")) {
     return "border-gold/25 bg-gold/10 text-gold-light";
   }
+  // Comisión de servicio y cualquier valor nuevo del catálogo: neutro.
   return "border-line bg-surface/60 text-muted";
 }
 
@@ -304,9 +302,9 @@ export default function PersonalPage() {
 
   const activos = lista.filter((e) => e.estado === "Activo").length;
   const retirados = lista.filter((e) => e.estado === "Retirado").length;
-  const noFijos = lista.filter(
-    (e) => normalizarTexto(e.tipoVinculacion ?? e.tipoNomina).includes("contrat") ||
-      normalizarTexto(e.tipoVinculacion ?? e.tipoNomina).includes("obrer"),
+  // Regla de vinculación vigente: Empleado / Obrero / Comisión de servicio.
+  const obreros = lista.filter((e) =>
+    normalizarTexto(e.tipoVinculacion ?? e.tipoNomina).includes("obrer"),
   ).length;
   const filtrosAvanzadosActivos = [
     edadMin,
@@ -421,7 +419,7 @@ export default function PersonalPage() {
           icon={UsersRound}
         />
         <MiniStat label="Empleados activos" value={String(activos)} hint="En ejercicio del cargo" icon={UserCheck} />
-        <MiniStat label="Contratados y obreros" value={String(noFijos)} hint="Nómina no fija" icon={UserRoundMinus} />
+        <MiniStat label="Obreros" value={String(obreros)} hint="Personal obrero" icon={UserRoundMinus} />
         <MiniStat label="Retirados" value={String(retirados)} hint="Egresos registrados" icon={X} />
       </div>
 

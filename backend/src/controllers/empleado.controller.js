@@ -30,8 +30,8 @@ function esVacio(valor) {
 /**
  * `tipo_nomina_id` es la relación principal del empleado.
  * Cuando el cliente no envía `tipo_vinculacion`, se deriva automáticamente
- * del nombre del tipo de nómina seleccionado (p. ej. "Fijo", "Contratado",
- * "Obrero", "Comisión de servicio"). Un valor explícito siempre se respeta.
+ * del nombre del tipo de nómina seleccionado (p. ej. "Empleado", "Obrero",
+ * "Comisión de servicio"). Un valor explícito siempre se respeta.
  */
 async function completarTipoVinculacion(body) {
   if (!esVacio(body.tipo_vinculacion) || esVacio(body.tipo_nomina_id)) {

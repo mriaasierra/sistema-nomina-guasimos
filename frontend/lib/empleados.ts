@@ -55,7 +55,7 @@ export const dependencias = [
 /** Alias conservado por compatibilidad con los componentes existentes. */
 export const departamentos = dependencias;
 
-export const tiposNomina = ["Fijo", "Contratado", "Obrero"] as const;
+export const tiposNomina = ["Empleado", "Obrero"] as const;
 
 export type Departamento = (typeof dependencias)[number];
 export type Dependencia = Departamento;
@@ -93,7 +93,7 @@ export interface Empleado {
   departamento: string;
   /** Nombre del tipo de nómina (UUID en `tipoNominaId`). */
   tipoNomina: string;
-  /** Vinculación laboral (Fijo / Contratado / Obrero), requerida por el backend. */
+  /** Vinculación laboral (Empleado / Obrero / Comisión de servicio). */
   tipoVinculacion?: string;
   /** Grado académico que determina la prima de profesionalización. */
   gradoAcademico: string;
@@ -276,7 +276,7 @@ export const empleados: Empleado[] = [
     apellidos: "Rojas Contreras",
     cargo: "Director",
     departamento: "Dirección de Recursos Humanos",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "Maestría",
     fechaIngreso: "15/03/2014",
     sueldoBase: sueldoDe("Director"),
@@ -303,7 +303,7 @@ export const empleados: Empleado[] = [
     apellidos: "Ferrer Rodríguez",
     cargo: "Asistente Administrativo",
     departamento: "Dirección de Recursos Humanos",
-    tipoNomina: "Contratado",
+    tipoNomina: "Empleado",
     gradoAcademico: "Profesional",
     fechaIngreso: "02/09/2026",
     sueldoBase: sueldoDe("Asistente Administrativo"),
@@ -327,7 +327,7 @@ export const empleados: Empleado[] = [
     apellidos: "López Martínez",
     cargo: "Asistente Administrativo",
     departamento: "Sala Universitaria",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "Profesional",
     fechaIngreso: "10/01/2011",
     sueldoBase: sueldoDe("Asistente Administrativo"),
@@ -353,7 +353,7 @@ export const empleados: Empleado[] = [
     apellidos: "Márquez Díaz",
     cargo: "Coordinador",
     departamento: "Dirección de Desarrollo Urbano",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "Especialista",
     fechaIngreso: "22/06/2017",
     sueldoBase: sueldoDe("Coordinador"),
@@ -380,7 +380,7 @@ export const empleados: Empleado[] = [
     apellidos: "Peña Ortega",
     cargo: "Bionalista",
     departamento: "Ambulatorio de Caneyes",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "T.S.U.",
     fechaIngreso: "05/11/2019",
     sueldoBase: sueldoDe("Bionalista"),
@@ -404,7 +404,7 @@ export const empleados: Empleado[] = [
     apellidos: "Vargas Jiménez",
     cargo: "Asistente Administrativo",
     departamento: "Dirección de Administración",
-    tipoNomina: "Contratado",
+    tipoNomina: "Empleado",
     gradoAcademico: "T.S.U.",
     fechaIngreso: "18/04/2023",
     sueldoBase: sueldoDe("Asistente Administrativo"),
@@ -428,7 +428,7 @@ export const empleados: Empleado[] = [
     apellidos: "Chacón Bermúdez",
     cargo: "Asistente Administrativo",
     departamento: "Sala Técnica de Autogobierno",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "Profesional",
     fechaIngreso: "09/09/2015",
     sueldoBase: sueldoDe("Asistente Administrativo"),
@@ -504,7 +504,7 @@ export const empleados: Empleado[] = [
     apellidos: "Gil Hernández",
     cargo: "Obrero",
     departamento: "Casa de los Abuelos",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "No registra",
     fechaIngreso: "03/07/2018",
     sueldoBase: sueldoDe("Obrero"),
@@ -552,7 +552,7 @@ export const empleados: Empleado[] = [
     apellidos: "Ortega Flores",
     cargo: "Asistente Administrativo",
     departamento: "Ambulatorio de Caneyes",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "Doctorado",
     fechaIngreso: "08/08/2020",
     sueldoBase: sueldoDe("Asistente Administrativo"),
@@ -576,7 +576,7 @@ export const empleados: Empleado[] = [
     apellidos: "Márquez Peña",
     cargo: "Alcaldesa",
     departamento: "Despacho",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "Profesional",
     fechaIngreso: "10/01/2017",
     sueldoBase: sueldoDe("Alcaldesa"),
@@ -600,7 +600,7 @@ export const empleados: Empleado[] = [
     apellidos: "Bermúdez Soto",
     cargo: "Síndico",
     departamento: "Sindicatura",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "Profesional",
     fechaIngreso: "17/07/2018",
     sueldoBase: sueldoDe("Síndico"),
@@ -624,7 +624,7 @@ export const empleados: Empleado[] = [
     apellidos: "Rincón Delgado",
     cargo: "Auditoría",
     departamento: "Auditoría",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "Especialista",
     fechaIngreso: "05/02/2020",
     sueldoBase: sueldoDe("Auditoría"),
@@ -648,7 +648,7 @@ export const empleados: Empleado[] = [
     apellidos: "González Rojas",
     cargo: "Coord. Contabilidad",
     departamento: "Dirección de Administración",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "Profesional",
     fechaIngreso: "21/09/2017",
     sueldoBase: sueldoDe("Coord. Contabilidad"),
@@ -672,7 +672,7 @@ export const empleados: Empleado[] = [
     apellidos: "Ferreira Núñez",
     cargo: "Secretario",
     departamento: "Despacho",
-    tipoNomina: "Fijo",
+    tipoNomina: "Empleado",
     gradoAcademico: "T.S.U.",
     fechaIngreso: "07/03/2021",
     sueldoBase: sueldoDe("Secretario"),
