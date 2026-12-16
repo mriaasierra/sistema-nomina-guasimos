@@ -83,7 +83,8 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
     activo boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     ultimo_login timestamp with time zone,
-    created_by uuid REFERENCES public.usuarios(id) ON DELETE SET NULL
+    created_by uuid REFERENCES public.usuarios(id) ON DELETE SET NULL,
+    password_hash text
 );
 
 CREATE TABLE IF NOT EXISTS public.empleados (
@@ -268,6 +269,9 @@ ALTER TABLE public.empleados ADD COLUMN IF NOT EXISTS tipo_sangre text;
 -- La cédula es opcional: se permite registrar empleados sin cédula.
 -- El UNIQUE se mantiene (en PostgreSQL varios NULL no colisionan).
 ALTER TABLE public.empleados ALTER COLUMN cedula DROP NOT NULL;
+
+-- Autenticación local: hash bcrypt del usuario (login del backend).
+ALTER TABLE public.usuarios ADD COLUMN IF NOT EXISTS password_hash text;
 
 CREATE INDEX IF NOT EXISTS idx_audit_log_fecha ON public.audit_log USING btree (fecha DESC);
 CREATE INDEX IF NOT EXISTS idx_empleados_cargo ON public.empleados USING btree (cargo_id);

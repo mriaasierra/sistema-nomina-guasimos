@@ -32,10 +32,16 @@ class EmpleadoModel extends BaseModel {
         "formacion_academica",
         "hijos_menores",
         "hijos_detalle",
-        // Campos retirados del módulo (emergencia, tallas y médicos):
-        // se conservan en la base de datos con sus datos históricos, pero
-        // el CRUD ya no los lee ni los escribe; los INSERT nuevos usan
-        // los DEFAULT del esquema y el resto queda NULL.
+        "emergencia_nombre",
+        "emergencia_telefono",
+        "emergencia_parentesco",
+        "tiene_enfermedad",
+        "enfermedad_detalle",
+        "talla_pantalon",
+        "talla_camisa",
+        "talla_zapatos",
+        "tipo_sangre",
+        "enfermedad_notas",
         "genero",
         "lugar_nacimiento",
         "estado_civil",

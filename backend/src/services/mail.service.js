@@ -1,5 +1,12 @@
 "use strict";
 
+/**
+ * Envío de recibos de nómina por correo con nodemailer (SMTP).
+ * Funciona igual en local y en Vercel (serverless): el transporte se
+ * crea por envío, sin estado persistente, y con timeouts explícitos
+ * para que ninguna petición quede colgada en "Connection timeout".
+ */
+
 const nodemailer = require("nodemailer");
 const env = require("../config/env");
 const { HttpError } = require("../utils/httpError");
@@ -25,18 +32,36 @@ function escapearHTML(texto) {
     .replace(/"/g, "&quot;");
 }
 
+/**
+ * Transporte SMTP con timeouts explícitos (en milisegundos) para que
+ * ningún envío bloquee la petición indefinidamente — ni en local ni en
+ * el entorno serverless de Vercel:
+ *   connectionTimeout → máximo para establecer la conexión TCP.
+ *   greetingTimeout   → máximo esperando el saludo del servidor.
+ *   socketTimeout     → máximo de inactividad sobre el socket abierto.
+ */
+const TIMEOUTS_TRANSPORTE = {
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 12_000,
+};
+
 /** ¿El backend tiene credenciales SMTP suficientes para enviar correo? */
 function smtpConfigurado() {
   return Boolean(env.smtp.host && env.smtp.user && env.smtp.pass);
 }
 
+/** Remitente institucional; si se omite SMTP_FROM se usa SMTP_USER. */
 function remitente() {
   return env.smtp.from || env.smtp.user;
 }
 
 /**
  * Envía un correo HTML+texto con nodemailer.
- * Lanza HttpError(503) si el SMTP no está configurado.
+ * El transporte se crea por envío (sin estado persistente, apto para
+ * serverless) y con los timeouts de `TIMEOUTS_TRANSPORTE`.
+ * Lanza HttpError(503) si el SMTP no está configurado y HttpError(502)
+ * si el envío falla, con mensajes claros para el frontend.
  */
 async function enviarCorreo({ to, subject, html, text }) {
   if (!smtpConfigurado()) {
@@ -51,6 +76,7 @@ async function enviarCorreo({ to, subject, html, text }) {
     port: env.smtp.port,
     secure: env.smtp.secure,
     auth: { user: env.smtp.user, pass: env.smtp.pass },
+    ...TIMEOUTS_TRANSPORTE,
   });
 
   try {
@@ -63,9 +89,20 @@ async function enviarCorreo({ to, subject, html, text }) {
     });
     return { destinatario: to, messageId: info.messageId };
   } catch (error) {
+    const esTimeout =
+      error.message &&
+      (error.message.includes("timed out") ||
+        error.message.includes("Greeting never received"));
+    // nodemailer a veces deja `message` vacío y el detalle va en `code`.
+    const detalle =
+      error.message ||
+      [error.code, error.command].filter(Boolean).join(" · ") ||
+      "error de conexión con el servidor de correo";
     throw new HttpError(
-      502,
-      `No se pudo enviar el correo a ${to}: ${error.message}`,
+      esTimeout ? 504 : 502,
+      esTimeout
+        ? `El servidor de correo no respondió a tiempo (límite de ${TIMEOUTS_TRANSPORTE.connectionTimeout / 1000} s). Intente nuevamente.`
+        : `No se pudo enviar el correo a ${to}: ${detalle}`,
     );
   }
 }
