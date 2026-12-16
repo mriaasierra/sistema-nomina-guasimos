@@ -38,16 +38,6 @@ export interface EmpleadoRow {
   hijos_menores?: number | string | null;
   hijos_detalle?: unknown;
   tiene_hijos?: boolean | null;
-  emergencia_nombre?: string | null;
-  emergencia_telefono?: string | null;
-  emergencia_parentesco?: string | null;
-  tiene_enfermedad?: boolean | null;
-  enfermedad_detalle?: string | null;
-  tipo_sangre?: string | null;
-  talla_pantalon?: string | null;
-  talla_camisa?: string | null;
-  talla_zapatos?: string | null;
-  enfermedad_notas?: string | null;
   genero?: string | null;
   lugar_nacimiento?: string | null;
   estado_civil?: string | null;
@@ -142,7 +132,6 @@ export function mapearEmpleado(
   catalogos: Catalogos,
 ): Empleado {
   const cargaFamiliar = hijosDetalleAFamiliares(fila.hijos_detalle);
-  const enfermedad = String(fila.enfermedad_detalle ?? "").trim();
   // La vinculación se muestra unificada: es el nombre del tipo de nómina
   // real (`tipo_nomina_id`). La columna `tipo_vinculacion` queda solo como
   // respaldo para filas antiguas sin relación.
@@ -173,23 +162,11 @@ export function mapearEmpleado(
     numeroCuenta: fila.numero_cuenta ?? "",
     tipoCuenta: fila.tipo_cuenta ?? "",
     cargaFamiliar,
-    tallas: {
-      camisa: fila.talla_camisa || "—",
-      pantalon: fila.talla_pantalon || "—",
-      calzado: fila.talla_zapatos || "—",
-    },
-    salud: {
-      tipoSangre: fila.tipo_sangre ?? "",
-      enfermedades: enfermedad || "Ninguna",
-      observaciones: fila.enfermedad_notas ?? "Sin observaciones",
-      tieneEnfermedad: Boolean(fila.tiene_enfermedad) && enfermedad !== "",
-      detalle: enfermedad,
-      notas: fila.enfermedad_notas ?? "",
-    },
     // Identificadores reales (UUID) para operar contra el backend.
     oficinaId: fila.oficina_id ?? null,
     cargoId: fila.cargo_id ?? null,
     tipoNominaId: fila.tipo_nomina_id ?? null,
+    antiguedadOtras: Number(fila.antiguedad_otras_instituciones ?? 0) || 0,
     creadoEn: fila.created_at ?? null,
     tieneHijos:
       typeof fila.tiene_hijos === "boolean"
@@ -230,18 +207,13 @@ export function empleadoAPayload(empleado: Empleado): Record<string, unknown> {
     hijos_detalle: familiaresAHijosDetalle(empleado.cargaFamiliar),
     hijos_menores: menores,
     tiene_hijos: hijos.length > 0,
-    talla_camisa: empleado.tallas.camisa === "—" ? null : empleado.tallas.camisa,
-    talla_pantalon:
-      empleado.tallas.pantalon === "—" ? null : empleado.tallas.pantalon,
-    talla_zapatos:
-      empleado.tallas.calzado === "—" ? null : empleado.tallas.calzado,
-    tiene_enfermedad: Boolean(empleado.salud.detalle),
-    enfermedad_detalle: empleado.salud.detalle || null,
-    tipo_sangre: empleado.salud.tipoSangre || null,
-    enfermedad_notas: empleado.salud.notas || null,
     oficina_id: empleado.oficinaId || null,
     cargo_id: empleado.cargoId || null,
     tipo_nomina_id: empleado.tipoNominaId || null,
+    antiguedad_otras_instituciones: Math.max(
+      0,
+      Math.floor(Number(empleado.antiguedadOtras) || 0),
+    ),
   };
 
   // La vinculación viaja solo si coincide con el catálogo; si no se envía,

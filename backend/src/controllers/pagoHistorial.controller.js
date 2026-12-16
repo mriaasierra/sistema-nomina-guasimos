@@ -6,6 +6,7 @@ const { HttpError } = require("../utils/httpError");
 const { ok } = require("../utils/response");
 const PagoHistorial = require("../models/pagoHistorial.model");
 const Empleado = require("../models/empleado.model");
+const TipoNomina = require("../models/tipoNomina.model");
 const {
   RE_CORREO,
   smtpConfigurado,
@@ -38,6 +39,28 @@ module.exports = {
       req.query,
     );
     return ok(res, rows, { total, limit, offset });
+  }),
+
+  /**
+   * Guard del alta de pagos: un empleado de "Comisión de servicio" no
+   * pertenece a la planilla quincenal, así que no puede generar un pago
+   * del período. Se rechaza con 400 antes de llegar a la creación.
+   */
+  excluirComision: asyncHandler(async (req, res, next) => {
+    const empleadoId = req.body && req.body.empleado_id;
+    if (!empleadoId) return next();
+
+    const empleado = await Empleado.findById(empleadoId);
+    if (!empleado || !empleado.tipo_nomina_id) return next();
+
+    const tipo = await TipoNomina.findById(empleado.tipo_nomina_id);
+    if (tipo && tipo.codigo === "COMISION_SERVICIO") {
+      throw new HttpError(
+        400,
+        "El empleado pertenece a Comisión de servicio y no se incluye en la nómina quincenal.",
+      );
+    }
+    return next();
   }),
 
   /**

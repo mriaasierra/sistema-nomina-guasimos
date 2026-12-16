@@ -85,6 +85,19 @@ body {
     @apply whitespace-nowrap px-5 py-4 text-base text-ink;
   }
 
+  /**
+   * Variante compacta del directorio de empleados (/personal): menos padding
+   * y texto menor para caber sin scroll horizontal en escritorio. Solo afecta
+   * a las tablas con la clase `directorio-tabla`, no al resto de la app.
+   */
+  .directorio-tabla .table-head {
+    @apply px-3 py-2;
+  }
+
+  .directorio-tabla .table-cell {
+    @apply px-3 py-2 text-sm;
+  }
+
   .gold-gradient {
     background: linear-gradient(135deg, #ea580c 0%, #fb923c 50%, #f97316 100%);
   }
@@ -209,20 +222,53 @@ html:not(.dark) .card {
   box-shadow: 0 10px 30px -20px rgba(15, 23, 42, 0.35);
 }
 
-/* Transición suave al alternar el tema */
-.card,
-aside,
-header,
-.card * {
+/* Transición suave al alternar el tema.
+ *
+ * Se activa SOLO durante los ~250ms en que `ThemeToggle` coloca la clase
+ * `tema-transicion` en <html>. La versión anterior aplicaba la regla de
+ * forma permanente (`.card *` incluido), lo que sobrescribía el
+ * `transition-property` de las utilidades de Tailwind dentro de las
+ * tarjetas — los hovers dejaban de animar transform/opacity y "saltaban" —
+ * y hacía transicionar color/borde/fondo de todos los elementos en cada
+ * hover o cambio de vista, con la navegación percibida como trabada. */
+html.tema-transicion,
+html.tema-transicion body,
+html.tema-transicion .card,
+html.tema-transicion .card *,
+html.tema-transicion aside,
+html.tema-transicion header {
   transition-property: background-color, border-color, color;
   transition-duration: 200ms;
+  transition-timing-function: ease;
 }
 
-/* Impresión de recibos, planillas y hojas de liquidación */
+/* Impresión de recibos, planillas y hojas de liquidación.
+ * TODAS las impresiones del sistema salen en CARTA VERTICAL. */
 @media print {
-  @page {
-    size: A4 landscape;
-    margin: 10mm;
+  /* La orientación de la hoja NO se define aquí: cada documento la fija
+     con `fijarPaginaImpresion` (lib/print.ts) al abrirse. Así no hay dos
+     reglas @page compitiendo por la cascada. */
+
+  /* La aplicación completa (sidebar, topbar, contenido) fuera del
+     documento: `display:none` la quita del flujo, a diferencia de
+     `visibility:hidden`, que deja su altura y empuja el contenido. */
+  body > *:not(.print-modal-root) {
+    display: none !important;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  /* El documento impreso es SIEMPRE claro, sin importar el tema activo:
+     en modo oscuro el <html> lleva `color-scheme: dark`, y con ello Chrome
+     pinta el lienzo de la hoja en tonos azul-oscuro que tapan el contenido. */
+  html {
+    color-scheme: light !important;
+    background: #ffffff !important;
   }
 
   body * {
@@ -234,14 +280,57 @@ header,
     visibility: visible !important;
   }
 
+  /* El MODAL contenedor se despliega al imprimir. Si su overlay quedara
+     `position: fixed`, el navegador lo repite y ENCIMA en cada página
+     (textos duplicados, tarjetas solapadas, hojas de más). Pasa a
+     estático para que la hoja fluya desde el tope del documento. */
+  .print-modal-root {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    display: block !important;
+    background: none !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-modal-root > .print-modal-dialog {
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  /* En FLUJO NORMAL (static/relative), nunca absolute ni fixed: solo así
+     Chrome pagina el contenido largo en varias hojas en orden. Los
+     elementos absolutos/fijos no se fragmentan y se montan sobre la
+     página anterior. */
   .print-target {
-    position: fixed !important;
-    inset: 0 !important;
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
     z-index: 9999 !important;
     overflow: visible !important;
     background: #ffffff !important;
     padding: 0 !important;
     margin: 0 !important;
+    max-width: 100% !important;
+    /* Hoja limpia: sin sombras, filtros ni radios que el navegador pueda
+       pintar como franjas oscuras sobre encabezados y columnas. La regla
+       `.print-target *` de abajo solo cubre descendientes; el elemento
+       en sí conservaba `shadow-xl` al imprimir. */
+    box-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    border-radius: 0 !important;
   }
 
   .print-target * {
@@ -249,9 +338,24 @@ header,
     background: transparent !important;
     border-color: #cbd5e1 !important;
     box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
   }
 
-  /* La planilla de 18 columnas debe ajustarse al ancho del papel. */
+  /* Ningún bloque del modal se monta sobre la tabla al imprimir: los
+     `sticky`/`fixed` del árbol imprimible se vuelven estáticos y todo
+     contenedor desborda visible (nada recorta las columnas). */
+  .print-modal-root :is([class*="sticky"], [class*="fixed"]) {
+    position: static !important;
+  }
+
+  .print-modal-root [class*="overflow"] {
+    overflow: visible !important;
+  }
+
+  /* La planilla de 18 columnas, en carta vertical: fuente compacta
+     y celdas ajustadas para que quepa limpia y sin cortes. */
   .print-target .planilla-print-wrapper {
     overflow: visible !important;
   }
@@ -259,25 +363,163 @@ header,
   .print-target .planilla-table {
     width: 100% !important;
     min-width: 0 !important;
-    font-size: 7pt !important;
+    font-size: 6pt !important;
+    table-layout: auto !important;
   }
 
   .print-target .planilla-table th {
     background: #e2e8f0 !important;
     color: #0f172a !important;
     border-color: #94a3b8 !important;
-    font-size: 7pt !important;
-    padding: 3px 4px !important;
+    font-size: 5.8pt !important;
+    padding: 2px 2px !important;
+    /* Encabezados en dos líneas, compactos: la columna se define por la
+       palabra más larga (p. ej. PROFESIONALIZACIÓN), no por el texto entero. */
+    white-space: normal !important;
+    line-height: 1.2 !important;
   }
 
   .print-target .planilla-table td {
     color: #0f172a !important;
     border-color: #cbd5e1 !important;
-    font-size: 7pt !important;
-    padding: 3px 4px !important;
+    font-size: 6pt !important;
+    padding: 2px 2px !important;
+    line-height: 1.2 !important;
+    /* Sin esto, el `whitespace-nowrap` de pantalla hace que los
+       textos desborden su celda y ENCIERREN las columnas vecinas. */
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
   }
 
   .no-print {
     display: none !important;
+  }
+
+  /* Cuerpo del modal: sin scroll ni alturas fijas al imprimir. Con
+     `overflow-y-auto` el navegador recortaba tarjetas y columnas. */
+  .print-modal-body {
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    flex: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .print-modal-dialog {
+    height: auto !important;
+  }
+
+  /* Importes: nunca se parten (un monto partido parece otro valor). */
+  .print-target .planilla-table td.tabular-nums,
+  .print-target .planilla-table tfoot td {
+    white-space: nowrap !important;
+  }
+
+  /* ── PLANILLA DE NÓMINA · carta HORIZONTAL ─────────────────────
+   * `PayrollProcessModal` inyecta `@page { size: letter landscape;
+   * margin: 10mm }` mientras está abierto y marca su hoja con
+   * `.planilla-hoja`. Aquí se relajan los tamaños compactos del modo
+   * vertical (la hoja horizontal tiene ~259 mm útiles) y se evitan
+   * cortes feos: ninguna fila se parte entre páginas y el encabezado
+   * de la tabla se repite en cada página. */
+  .print-target.planilla-hoja .planilla-table {
+    font-size: 7.5pt !important;
+  }
+
+  .print-target.planilla-hoja .planilla-table th {
+    font-size: 7pt !important;
+    padding: 2px 4px !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+  }
+
+  .print-target.planilla-hoja .planilla-table td {
+    font-size: 7pt !important;
+    padding: 2px 2px !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+
+  .print-target.planilla-hoja .planilla-table td.tabular-nums,
+  .print-target.planilla-hoja .planilla-table tfoot td {
+    font-size: 6.6pt !important;
+    padding: 2px 2px !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+  }
+
+  /* El encabezado de la planilla se repite en cada página impresa. */
+  .print-target.planilla-hoja .planilla-table thead {
+    display: table-header-group !important;
+  }
+
+  /* Ninguna fila, celda de totales ni bloque de resumen se corta
+     a la mitad entre páginas. */
+  .print-target.planilla-hoja .planilla-table tr,
+  .print-target.planilla-hoja .planilla-table tfoot,
+  .print-target.planilla-hoja .print-resumen,
+  .print-target.planilla-hoja .print-firma {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
+
+/* ============================================================
+ * Ficha del Empleado · hoja de impresión/descarga en carta vertical
+ * ============================================================
+ * La hoja vive oculta en pantalla (`display: none`) y solo se
+ * muestra al imprimir. La regla `@page { size: letter portrait;
+ * margin: 12mm; }` la inyecta `EmployeeDetail` en el <head>
+ * mientras la ficha está abierta (porque `@page` no admite
+ * selectores de clase), de modo que no interfiere con la planilla,
+ * que imprime en A4 horizontal.
+ * ============================================================ */
+.ficha-print-sheet {
+  display: none;
+}
+
+@media print {
+  /* Oculta toda la interfaz y muestra únicamente la hoja de la ficha,
+     con fondo blanco plano: sin fondos oscuros, botones ni scroll del modal. */
+  .ficha-print-sheet {
+    display: block !important;
+    position: relative !important;
+  }
+
+  .ficha-print-sheet,
+  .ficha-print-sheet * {
+    visibility: visible !important;
+    color: #111827 !important;
+    background: transparent !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  /* Encabezados de sección y acentos institucionales legibles en papel. */
+  .ficha-print-sheet .ficha-seccion-titulo {
+    color: #c2410c !important;
+    border-color: #94a3b8 !important;
+  }
+
+  .ficha-print-sheet table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  .ficha-print-sheet th,
+  .ficha-print-sheet td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 3px 6px !important;
+    font-size: 9pt !important;
+  }
+
+  .ficha-print-sheet th {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
   }
 }

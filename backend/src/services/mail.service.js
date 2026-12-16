@@ -77,9 +77,25 @@ async function enviarCorreo({ to, subject, html, text }) {
  * `empleado` es la fila de `empleados` (buscada en la base) y `recibo`
  * el payload enviado por el frontend con los montos del período.
  */
+function numeroRecibo(cedula, periodo) {
+  const coincidencia = /^(\S+) (\d{4}) · ([12])ª quincena$/.exec(periodo);
+  const meses = [
+    "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+    "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+  ];
+  const mes = coincidencia
+    ? String(meses.indexOf(coincidencia[1]) + 1).padStart(2, "0")
+    : "00";
+  const anio = coincidencia ? coincidencia[2] : "0000";
+  const quincena = coincidencia ? coincidencia[3] : "0";
+  const documento = String(cedula ?? "").replace(/\D/g, "") || "SIN-CEDULA";
+  return `RP-${anio}${mes}-${quincena}Q-${documento}`;
+}
+
 function construirCorreoRecibo(empleado, recibo) {
   const nombre = `${empleado.nombres} ${empleado.apellidos}`.trim();
   const periodo = String(recibo.periodo ?? "Período de nómina");
+  const numero = numeroRecibo(empleado.cedula, periodo);
 
   const filas = (conceptos) => conceptos
     .map(
@@ -102,7 +118,7 @@ function construirCorreoRecibo(empleado, recibo) {
     ["S.S.O.", recibo.sso],
     ["P.I.E.", recibo.pje],
     ["F.A.O.V. (1% del pago mensual)", recibo.faov],
-    ["T.S.S. (3% del pago mensual)", recibo.tss],
+    ["T.S.S. (3% del pago mensual sin profesionalización)", recibo.tss],
   ]);
 
   const html = `
@@ -116,6 +132,7 @@ function construirCorreoRecibo(empleado, recibo) {
     </div>
     <div style="padding:24px;">
       <p style="margin:0 0 4px;font-size:18px;font-weight:bold;color:#111827;">Recibo de Pago · ${escapearHTML(periodo)}</p>
+      <p style="margin:0 0 4px;font-size:12px;color:#6b7280;">N° ${escapearHTML(numero)}</p>
       <p style="margin:0 0 20px;font-size:13px;color:#6b7280;">Estimado(a) ${escapearHTML(nombre)}, a continuación se presenta el desglose de su pago correspondiente.</p>
 
       <p style="margin:0 0 8px;font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#c2410c;">Datos del trabajador</p>
@@ -166,6 +183,7 @@ function construirCorreoRecibo(empleado, recibo) {
     "Dirección de Recursos Humanos · Departamento de Nómina",
     "",
     `RECIBO DE PAGO · ${periodo}`,
+    `N° ${numero}`,
     `Empleado: ${nombre} · C.I. ${empleado.cedula || "no registrada"}`,
     "",
     "ASIGNACIONES DE LA QUINCENA",

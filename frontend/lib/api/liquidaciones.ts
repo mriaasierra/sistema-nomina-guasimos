@@ -115,8 +115,6 @@ const EMPLEADO_FANTASMA: Empleado = {
   banco: "—",
   numeroCuenta: "—",
   cargaFamiliar: [],
-  tallas: { camisa: "—", pantalon: "—", calzado: "—" },
-  salud: {},
 };
 
 /** Normaliza el motivo del backend al catálogo de motivos de la UI. */

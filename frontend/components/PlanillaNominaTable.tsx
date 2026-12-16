@@ -45,7 +45,7 @@ export default function PlanillaNominaTable({
   onVerRecibo,
 }: PlanillaNominaTableProps) {
   const thCls =
-    "whitespace-nowrap border-b px-2.5 py-2.5 text-left text-[11px] font-bold uppercase leading-tight tracking-wide " +
+    "whitespace-normal border-b px-2 py-1.5 text-left text-[10px] font-bold uppercase leading-tight tracking-wide " +
     (variant === "light"
       ? "border-slate-400 bg-slate-100 text-slate-800"
       : variant === "dark"
@@ -53,7 +53,7 @@ export default function PlanillaNominaTable({
         : "border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300");
 
   const tdBase =
-    "whitespace-nowrap border-b px-2.5 py-2.5 text-sm " +
+    "whitespace-nowrap border-b px-2 py-1.5 text-[13px] " +
     (variant === "light"
       ? "border-slate-200 text-slate-800"
       : variant === "dark"
@@ -113,7 +113,7 @@ export default function PlanillaNominaTable({
             : "border-slate-300 dark:border-slate-700/80"
       }`}
     >
-      <table className={`planilla-table w-full min-w-[2100px] border-collapse text-sm`}>
+      <table className={`planilla-table w-full min-w-[1720px] border-collapse text-sm`}>
         <thead>
           <tr>
             {columnasPlanilla.map((columna) => (
@@ -159,7 +159,7 @@ export default function PlanillaNominaTable({
               <td className={tdNum}>
                 {formatoMoneda(c.quincena)}
                 <span
-                  className={`mt-0.5 block text-[10px] font-normal ${
+                  className={`mt-0 block text-[9px] font-normal ${
                     variant === "light"
                       ? "text-slate-500"
                       : variant === "dark"
@@ -195,13 +195,13 @@ export default function PlanillaNominaTable({
                     : "bg-orange-50 text-slate-900 dark:bg-royal-900/40 dark:text-white"
               }`}
             >
-              <td colSpan={5} className="whitespace-nowrap border-b px-3 py-3 text-sm uppercase tracking-wide">
+              <td colSpan={5} className="whitespace-nowrap border-b px-2.5 py-2 text-xs uppercase tracking-wide">
                 Totales · {calculos.length} empleados
               </td>
               {celdasTotales.map((celda, indice) => (
                 <td
                   key={indice}
-                  className={`whitespace-nowrap border-b px-2.5 py-3 text-right text-sm font-bold tabular-nums ${
+                  className={`whitespace-nowrap border-b px-2 py-2 text-right text-xs font-bold tabular-nums ${
                     indice === celdasTotales.length - 1 ? highlight : ""
                   }`}
                 >

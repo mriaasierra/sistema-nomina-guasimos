@@ -10,6 +10,7 @@ import {
   nombreCompleto,
   type CalculoLiquidacion,
 } from "@/lib/liquidaciones";
+import { fijarPaginaImpresion } from "@/lib/print";
 
 interface LiquidacionFiniquitoProps {
   calculo: CalculoLiquidacion;
@@ -29,6 +30,8 @@ export default function LiquidacionFiniquito({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
+
+  useEffect(() => fijarPaginaImpresion("portrait", "12mm"), []);
 
   const { empleado } = calculo;
   const conceptos = [
@@ -80,7 +83,7 @@ export default function LiquidacionFiniquito({
   return (
     <ModalPortal>
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
+      className="print-modal-root fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -89,7 +92,7 @@ export default function LiquidacionFiniquito({
         role="dialog"
         aria-modal="true"
         aria-labelledby="finiquito-title"
-        className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl shadow-black/60"
+        className="print-modal-dialog flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl shadow-black/60"
       >
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div className="flex items-center gap-3">
@@ -115,7 +118,7 @@ export default function LiquidacionFiniquito({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto bg-card/40 p-4 sm:p-6">
+        <div className="print-modal-body flex-1 overflow-y-auto bg-card/40 p-4 sm:p-6">
           <div className="print-target mx-auto max-w-3xl rounded-xl bg-slate-50 p-6 text-slate-900 shadow-xl sm:p-8">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#F97316] pb-4">
               <div className="flex items-center gap-3">

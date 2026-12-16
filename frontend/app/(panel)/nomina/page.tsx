@@ -12,6 +12,7 @@ import {
   Loader2,
   Mail,
   ReceiptText,
+  Search,
   UsersRound,
   WalletCards,
   X,
@@ -44,6 +45,7 @@ import {
   type RegistroNomina,
 } from "@/lib/nomina";
 import type { Empleado } from "@/lib/empleados";
+import { normalizarTexto } from "@/lib/empleados";
 
 const selectCls =
   "w-full appearance-none rounded-lg border border-line bg-surface/70 py-2.5 pl-3 pr-9 text-base text-ink outline-none transition focus:border-gold/50 focus:ring-2 focus:ring-gold/10";
@@ -68,6 +70,8 @@ export default function NominaPage() {
   const [procesoOpen, setProcesoOpen] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [recibo, setRecibo] = useState<CalculoNomina | null>(null);
+  /** Búsqueda local de la planilla (nombre o cédula); vacía = sin filtro. */
+  const [busquedaPlanilla, setBusquedaPlanilla] = useState("");
   const [procesado, setProcesado] = useState("");
   const [procesoError, setProcesoError] = useState("");
   const [enviandoMasivo, setEnviandoMasivo] = useState(false);
@@ -88,6 +92,26 @@ export default function NominaPage() {
     }),
     [calculos],
   );
+
+  /**
+   * Filas visibles de la planilla según la búsqueda local: compara contra
+   * nombre, apellido y cédula, sin distinguir mayúsculas ni tildes y
+   * tolerando los puntos del formato de cédula (12.691.101 ≈ 12691101).
+   * Los totales del período y la planilla imprimible usan `calculos`
+   * completo; este filtro solo afecta a la tabla en pantalla.
+   */
+  const planillaFiltrada = useMemo(() => {
+    const termino = normalizarTexto(busquedaPlanilla.trim()).replace(/\./g, "");
+    if (!termino) return calculos;
+    return calculos.filter((c) => {
+      const cedula = normalizarTexto(c.cedula).replace(/\./g, "");
+      return (
+        cedula.includes(termino) ||
+        normalizarTexto(c.primerNombre).includes(termino) ||
+        normalizarTexto(c.primerApellido).includes(termino)
+      );
+    });
+  }, [calculos, busquedaPlanilla]);
 
   /** Historial real de `/api/nominas-periodos`, filtrado por año en el servidor. */
   const cargarHistorial = useCallback(async (anioConsulta: number) => {
@@ -297,8 +321,8 @@ export default function NominaPage() {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-line/80 pt-5 sm:grid-cols-3">
-          <div className="rounded-xl border border-gold/25 bg-gold/[0.05] p-3.5">
+        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-line/80 pt-4 sm:grid-cols-3">
+          <div className="rounded-xl border border-gold/25 bg-gold/[0.05] p-3">
             <p className="text-xs font-medium uppercase tracking-wider text-gold/70">
               Período seleccionado
             </p>
@@ -306,13 +330,13 @@ export default function NominaPage() {
               {periodo}
             </p>
           </div>
-          <div className="rounded-xl border border-line bg-surface/50 p-3.5">
+          <div className="rounded-xl border border-line bg-surface/50 p-3">
             <p className="text-xs font-medium uppercase tracking-wider text-muted">
               Fecha de corte y pago
             </p>
             <p className="mt-1.5 text-base font-semibold text-ink">{corte}</p>
           </div>
-          <div className="rounded-xl border border-line bg-surface/50 p-3.5">
+          <div className="rounded-xl border border-line bg-surface/50 p-3">
             <p className="text-xs font-medium uppercase tracking-wider text-muted">
               Empleados a pagar
             </p>
@@ -323,7 +347,7 @@ export default function NominaPage() {
         </div>
       </section>
 
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MiniStat
           label="Monto a pagar"
           value={formatoMoneda(totales.montoAPagar)}
@@ -351,8 +375,8 @@ export default function NominaPage() {
       </div>
 
       {/* Planilla institucional */}
-      <section className="card mt-5 overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line/80 px-5 py-4">
+      <section className="card mt-4 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line/80 px-4 py-3">
           <div className="flex items-center gap-3">
             <LogoOficial width={64} height={36} conFondo className="h-11 w-[72px]" />
             <div>
@@ -373,19 +397,52 @@ export default function NominaPage() {
             <ReceiptText className="h-4 w-4" /> Ver planilla imprimible
           </button>
         </div>
-        <div className="p-4 sm:p-5">
+        <div className="p-3 sm:p-4">
+          {/* Búsqueda local de la planilla */}
+          <div className="relative mb-3 max-w-md">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              value={busquedaPlanilla}
+              onChange={(e) => setBusquedaPlanilla(e.target.value)}
+              placeholder="Buscar por nombre o cédula..."
+              aria-label="Buscar en la planilla por nombre o cédula"
+              className="w-full rounded-lg border border-line bg-surface/70 py-2 pl-10 pr-10 text-sm text-ink outline-none transition placeholder:text-subtle focus:border-gold/50 focus:ring-2 focus:ring-gold/10"
+            />
+            {busquedaPlanilla && (
+              <button
+                type="button"
+                onClick={() => setBusquedaPlanilla("")}
+                aria-label="Limpiar búsqueda de la planilla"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-muted transition hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
           {cargando ? (
             <div className="flex items-center justify-center gap-3 py-16 text-muted">
               <Loader2 className="h-5 w-5 animate-spin text-gold" />
               <span className="text-sm">Cargando empleados activos desde el servidor…</span>
             </div>
+          ) : planillaFiltrada.length === 0 ? (
+            <div className="py-12 text-center">
+              <Search className="mx-auto h-7 w-7 text-subtle" />
+              <p className="mt-3 text-sm font-medium text-muted">
+                Ningún empleado coincide con la búsqueda
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Intente con otro nombre o cédula, o limpie el campo para ver la
+                planilla completa.
+              </p>
+            </div>
           ) : (
             <PlanillaNominaTable
-              calculos={calculos}
+              calculos={planillaFiltrada}
               onVerRecibo={(calculo) => setRecibo(calculo)}
             />
           )}
-          <p className="mt-3 text-xs leading-relaxed text-muted">
+          <p className="mt-2 text-xs leading-normal text-muted">
             Columnas institucionales: Cédula, Primer Nombre, Primer Apellido, Fecha de
             Ingreso, Cargo, Sueldo Base, Quincena, Prima de Profesionalización, Prima de
             Antigüedad, Prima por Hijo, Monto a Otorgar, Pago Mensual, S.S.O., P.I.E.,
@@ -395,8 +452,8 @@ export default function NominaPage() {
       </section>
 
       {/* Historial */}
-      <section className="card mt-5 overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-4">
+      <section className="card mt-4 overflow-hidden">
+        <div className="flex items-center justify-between gap-3 border-b border-line/80 px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold text-ink">Historial de planillas</h2>
             <p className="mt-0.5 text-sm text-muted">
@@ -425,12 +482,6 @@ export default function NominaPage() {
                     <td className="table-cell">
                       <span className="block text-base font-medium text-ink">
                         {registro.periodo}
-                      </span>
-                      <span
-                        className="mt-0.5 block font-mono text-xs text-subtle"
-                        title={registro.id}
-                      >
-                        {registro.id.slice(0, 8).toUpperCase()}
                       </span>
                     </td>
                     <td className="table-cell text-right text-base text-muted">

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ShieldAlert } from "lucide-react";
 import {
   AlertTriangle,
   CalendarCheck,
@@ -16,6 +18,7 @@ import {
 import MiniStat from "@/components/MiniStat";
 import PageHeader from "@/components/PageHeader";
 import VacacionFormModal from "@/components/VacacionFormModal";
+import { useSession } from "@/components/SessionProvider";
 import { ApiError } from "@/lib/api";
 import { cargarCatalogos } from "@/lib/api/catalogos";
 import { listarEmpleadosActivos } from "@/lib/api/empleados";
@@ -27,6 +30,7 @@ import {
   listarBonos,
   listarVacaciones,
 } from "@/lib/api/vacaciones";
+import { puedeAccederModulo } from "@/lib/navigation";
 import type { Empleado } from "@/lib/empleados";
 import {
   formatoFecha,
@@ -62,6 +66,16 @@ export default function VacacionesPage() {
   const [errorCarga, setErrorCarga] = useState("");
   const [cargando, setCargando] = useState(true);
 
+  // Guarda de rol: "nomina" no tiene acceso a este módulo. No se pide
+  // nada al backend (las APIs devolverían 403) y se redirige al inicio.
+  const { usuario } = useSession();
+  const router = useRouter();
+  const permitido = puedeAccederModulo(usuario.rol, "/vacaciones");
+
+  useEffect(() => {
+    if (!permitido) router.replace("/");
+  }, [permitido, router]);
+
   const resolverEmpleado = useCallback(
     (empleadoId: string): Empleado | undefined =>
       empleados.find((emp) => emp.id === empleadoId),
@@ -87,6 +101,7 @@ export default function VacacionesPage() {
   // Carga inicial: catálogos + empleados activos + registros reales.
   useEffect(() => {
     let cancelado = false;
+    if (!permitido) return;
     (async () => {
       setCargando(true);
       setErrorCarga("");
@@ -105,7 +120,7 @@ export default function VacacionesPage() {
     return () => {
       cancelado = true;
     };
-  }, [cargar]);
+  }, [cargar, permitido]);
 
   const visibles = useMemo(
     () => registros.filter((r) => r.modalidad === tab),
@@ -171,6 +186,21 @@ export default function VacacionesPage() {
       setGuardando(false);
     }
   };
+
+  if (!permitido) {
+    return (
+      <div className="card mx-auto mt-10 max-w-md p-8 text-center">
+        <ShieldAlert className="mx-auto h-8 w-8 text-gold" />
+        <h2 className="mt-3 text-base font-semibold text-ink">
+          Acceso restringido
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          El módulo de Vacaciones y Bono Vacacional está disponible solo para
+          el superadministrador. Redirigiendo al inicio…
+        </p>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -348,13 +378,7 @@ export default function VacacionesPage() {
                 {visibles.map((registro) => (
                   <tr key={registro.id} className="transition hover:bg-card/25">
                     <td className="table-cell">
-                      <span
-                        className="block font-mono text-sm text-muted"
-                        title={registro.id}
-                      >
-                        {registro.id.slice(0, 8).toUpperCase()}
-                      </span>
-                      <span className="mt-0.5 block text-xs text-subtle">{registro.cargo}</span>
+                      <span className="block text-sm text-muted">{registro.cargo}</span>
                     </td>
                     <td className="table-cell">
                       <span className="block text-base font-medium text-ink">{registro.nombre}</span>

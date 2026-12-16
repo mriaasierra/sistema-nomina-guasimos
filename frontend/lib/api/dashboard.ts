@@ -61,17 +61,29 @@ function fechaDeRegistro(valor?: string | null): string {
   return fechaLegible(valor) || "—";
 }
 
-/** Carga todos los datos reales del panel de control. */
-export async function cargarDashboard(): Promise<DatosDashboard> {
+/** Carga todos los datos reales del panel de control.
+ *
+ * `rol` filtra las fuentes: el rol "nomina" no tiene acceso a vacaciones,
+ * bonos vacacionales ni liquidaciones (403 en esas APIs), así que no se
+ * le piden y su resumen muestra 0 en esos conceptos.
+ */
+export async function cargarDashboard(rol?: string): Promise<DatosDashboard> {
   const catalogos = await cargarCatalogos();
+  const esNomina = rol === "nomina";
 
   const [empleados, periodos, vacaciones, bonos, liquidaciones] =
     await Promise.all([
       listarEmpleados({ limit: 500 }, catalogos),
       api.get<PeriodoRow[]>(`/nominas-periodos${aQuery({ limit: 5 })}`),
-      api.get<VacacionRow[]>(`/vacaciones${aQuery({ limit: 500 })}`),
-      api.get<BonoVacacionalRow[]>(`/bonos-vacacionales${aQuery({ limit: 5 })}`),
-      api.get<LiquidacionRow[]>(`/liquidaciones${aQuery({ limit: 500 })}`),
+      esNomina
+        ? Promise.resolve({ data: [] as VacacionRow[] })
+        : api.get<VacacionRow[]>(`/vacaciones${aQuery({ limit: 500 })}`),
+      esNomina
+        ? Promise.resolve({ data: [] as BonoVacacionalRow[] })
+        : api.get<BonoVacacionalRow[]>(`/bonos-vacacionales${aQuery({ limit: 5 })}`),
+      esNomina
+        ? Promise.resolve({ data: [] as LiquidacionRow[] })
+        : api.get<LiquidacionRow[]>(`/liquidaciones${aQuery({ limit: 500 })}`),
     ]);
 
   const listaEmpleados = empleados.empleados;
@@ -134,7 +146,7 @@ export async function cargarDashboard(): Promise<DatosDashboard> {
       id: fila.id.slice(0, 8).toUpperCase(),
       type: "Bono Vacacional",
       detail: "Bono vacacional (15 días × sueldo diario)",
-      reference: empleado ? `${nombreCompleto(empleado)} · Céd. ${empleado.cedula}` : fila.empleado_id.slice(0, 8),
+      reference: empleado ? `${nombreCompleto(empleado)} · Céd. ${empleado.cedula}` : "Empleado no registrado",
       date: fechaDeRegistro(fila.fecha_pago ?? fila.created_at),
       amount: formatoMoneda(numeroBackend(fila.monto_bono)),
       status: (fila.pagado ? "Pagado" : "Pendiente") as Status,
@@ -147,7 +159,7 @@ export async function cargarDashboard(): Promise<DatosDashboard> {
       id: fila.id.slice(0, 8).toUpperCase(),
       type: "Vacaciones",
       detail: "Periodo de vacaciones registrado",
-      reference: empleado ? `${nombreCompleto(empleado)} · Céd. ${empleado.cedula}` : fila.empleado_id.slice(0, 8),
+      reference: empleado ? `${nombreCompleto(empleado)} · Céd. ${empleado.cedula}` : "Empleado no registrado",
       date: fechaDeRegistro(fila.fecha_inicio ?? fila.created_at),
       amount: null,
       status: "Registrado" as Status,
@@ -160,7 +172,7 @@ export async function cargarDashboard(): Promise<DatosDashboard> {
       id: fila.id.slice(0, 8).toUpperCase(),
       type: "Liquidación",
       detail: `Finiquito por ${String(fila.motivo ?? "retiro").toLowerCase()}`,
-      reference: empleado ? `${nombreCompleto(empleado)} · Céd. ${empleado.cedula}` : fila.empleado_id.slice(0, 8),
+      reference: empleado ? `${nombreCompleto(empleado)} · Céd. ${empleado.cedula}` : "Empleado no registrado",
       date: fechaDeRegistro(fila.fecha_retiro ?? fila.created_at),
       amount: formatoMoneda(numeroBackend(fila.monto_neto_liquidacion)),
       status: "Pagado" as Status,

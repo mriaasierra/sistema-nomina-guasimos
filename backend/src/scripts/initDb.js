@@ -77,6 +77,62 @@ async function migrarCargoEmpleadoFijo() {
   }
 }
 
+/**
+ * Cargos que alimentan el selector del wizard (el catálogo `cargos` de la
+ * BD). Síndico ya tiene escala en lib/cargos.ts; los demás tienen escala
+ * pendiente (ver `pendiente` en lib/cargos.ts). Idempotente: si el nombre
+ * ya existe, no se toca.
+ */
+const CARGOS_INICIALES = [
+  "Síndico",
+  "Registrador Civil",
+  "Registrador Civil del Municipio",
+  "Abogado adjunto Sindicatura",
+  "Auditor",
+  "Defensor Municipal",
+  "Comisario",
+  "Fiscal",
+  "Concejero",
+  "Encargado de sala de autogobierno",
+  "Secretario",
+  "Bionalista",
+];
+
+/**
+ * Migración de catálogo: "Secretaria" pasa a "Secretario". Debe correr antes
+ * del seed para que el nombre nuevo no se cree duplicado. Idempotente y
+ * protegida contra colisión del UNIQUE de `nombre`; los empleados referencian
+ * `cargo_id`, así que conservan su cargo.
+ */
+async function migrarCargoSecretaria() {
+  const { rowCount } = await pool.query(
+    `UPDATE public.cargos
+     SET nombre = 'Secretario'
+     WHERE nombre = 'Secretaria'
+       AND NOT EXISTS (
+         SELECT 1 FROM public.cargos WHERE nombre = 'Secretario'
+       )`,
+  );
+  if (rowCount > 0) {
+    console.log(
+      `[db:init] Cargo "Secretaria" renombrado a "Secretario" (${rowCount} registro(s)).`,
+    );
+  }
+}
+
+async function seedCargos() {
+  for (const nombre of CARGOS_INICIALES) {
+    await pool.query(
+      `INSERT INTO public.cargos (nombre, activo) VALUES ($1, true)
+       ON CONFLICT (nombre) DO NOTHING`,
+      [nombre],
+    );
+  }
+  console.log(
+    `[db:init] Catálogo de cargos verificado (${CARGOS_INICIALES.length} cargos de referencia).`,
+  );
+}
+
 async function main() {
   if (!fs.existsSync(schemaPath)) {
     throw new Error(`No se encontró el esquema en ${schemaPath}`);
@@ -89,6 +145,8 @@ async function main() {
   console.log("[db:init] Esquema aplicado correctamente.");
 
   await seedTiposNomina();
+  await migrarCargoSecretaria();
+  await seedCargos();
   await migrarCargoEmpleadoFijo();
 }
 

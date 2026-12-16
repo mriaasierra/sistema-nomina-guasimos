@@ -66,16 +66,11 @@ const schemas = {
       formacion_academica: str(200),
       hijos_menores: int(0),
       hijos_detalle: json,
-      emergencia_nombre: str(200),
-      emergencia_telefono: str(50),
-      emergencia_parentesco: str(100),
-      tiene_enfermedad: bool,
-      enfermedad_detalle: str(1000),
-      talla_pantalon: str(20),
-      talla_camisa: str(20),
-      talla_zapatos: str(20),
-      tipo_sangre: str(10),
-      enfermedad_notas: str(1000),
+      // Campos retirados del módulo (médicos, tallas y emergencia): ya
+      // no se validan ni se aceptan al crear/actualizar (si se envían,
+      // validateBody los ignora como campos desconocidos). `banco` es
+      // texto libre: acepta cualquier institución, incluido "Banco
+      // Digital de los Trabajadores".
       genero: str(30),
       lugar_nacimiento: str(300),
       estado_civil: str(50),

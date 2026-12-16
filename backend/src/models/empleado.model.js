@@ -32,15 +32,10 @@ class EmpleadoModel extends BaseModel {
         "formacion_academica",
         "hijos_menores",
         "hijos_detalle",
-        "emergencia_nombre",
-        "emergencia_telefono",
-        "emergencia_parentesco",
-        "tiene_enfermedad",
-        "enfermedad_detalle",
-        "talla_pantalon",
-        "talla_camisa",
-        "talla_zapatos",
-        "enfermedad_notas",
+        // Campos retirados del módulo (emergencia, tallas y médicos):
+        // se conservan en la base de datos con sus datos históricos, pero
+        // el CRUD ya no los lee ni los escribe; los INSERT nuevos usan
+        // los DEFAULT del esquema y el resto queda NULL.
         "genero",
         "lugar_nacimiento",
         "estado_civil",
@@ -77,6 +72,22 @@ class EmpleadoModel extends BaseModel {
       searchable: ["cedula", "nombres", "apellidos", "correo", "telefono"],
       defaultOrder: "apellidos ASC, nombres ASC",
       jsonColumns: ["hijos_detalle"],
+      // Fuerza la enumeración explícita de columnas en los SELECT y
+      // RETURNING: los campos retirados del módulo (médicos, tallas y
+      // emergencia) ya no se exponen en listados ni fichas; sus datos
+      // históricos quedan intactos en la base de datos.
+      hiddenColumns: [
+        "tiene_enfermedad",
+        "enfermedad_detalle",
+        "tipo_sangre",
+        "enfermedad_notas",
+        "talla_pantalon",
+        "talla_camisa",
+        "talla_zapatos",
+        "emergencia_nombre",
+        "emergencia_telefono",
+        "emergencia_parentesco",
+      ],
     });
   }
 

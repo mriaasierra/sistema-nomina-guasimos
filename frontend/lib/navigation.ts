@@ -13,7 +13,15 @@ export interface NavItem {
   sublabel: string;
   description: string;
   icon: LucideIcon;
+  /**
+   * Roles con acceso al módulo. "admin" = superadministrador (acceso
+   * total); "nomina" = personal de nómina (Dashboard, Personal y Nómina).
+   */
+  roles: readonly string[];
 }
+
+/** Roles válidos del sistema (tabla `usuarios.rol`). */
+export type RolSistema = "admin" | "nomina";
 
 export const navItems: NavItem[] = [
   {
@@ -22,6 +30,7 @@ export const navItems: NavItem[] = [
     sublabel: "Inicio",
     description: "Resumen ejecutivo",
     icon: LayoutDashboard,
+    roles: ["admin", "nomina"],
   },
   {
     href: "/personal",
@@ -29,6 +38,7 @@ export const navItems: NavItem[] = [
     sublabel: "Empleados",
     description: "Gestión de empleados",
     icon: UsersRound,
+    roles: ["admin", "nomina"],
   },
   {
     href: "/nomina",
@@ -36,6 +46,7 @@ export const navItems: NavItem[] = [
     sublabel: "Procesos quincenales",
     description: "Procesamiento y pagos",
     icon: WalletCards,
+    roles: ["admin", "nomina"],
   },
   {
     href: "/vacaciones",
@@ -43,6 +54,7 @@ export const navItems: NavItem[] = [
     sublabel: "Solicitudes y planificación",
     description: "Vacaciones y bono vacacional",
     icon: Palmtree,
+    roles: ["admin"],
   },
   {
     href: "/liquidaciones",
@@ -50,9 +62,27 @@ export const navItems: NavItem[] = [
     sublabel: "Finiquitos",
     description: "Finiquitos y prestaciones",
     icon: FileText,
+    roles: ["admin"],
   },
 ];
 
 export function getNavItem(pathname: string): NavItem {
   return navItems.find((item) => item.href === pathname) ?? navItems[0];
+}
+
+/** Módulos visibles en la navegación según el rol de la sesión. */
+export function modulosPermitidos(rol?: string | null): NavItem[] {
+  if (!rol || rol === "admin") return navItems;
+  return navItems.filter((item) => item.roles.includes(rol));
+}
+
+/** Indica si el rol puede entrar a la ruta de un módulo. */
+export function puedeAccederModulo(
+  rol: string | null | undefined,
+  href: string,
+): boolean {
+  if (!rol) return false;
+  const item = navItems.find((modulo) => modulo.href === href);
+  if (!item) return true; // rutas fuera del menú (p. ej. /perfil) sin restricción
+  return item.roles.includes(rol);
 }

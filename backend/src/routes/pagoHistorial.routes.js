@@ -26,6 +26,7 @@ router.get("/", controller.list);
 router.post(
   "/",
   validateBody(schema.fields, schema.requiredOnCreate),
+  controller.excluirComision,
   controller.create,
 );
 

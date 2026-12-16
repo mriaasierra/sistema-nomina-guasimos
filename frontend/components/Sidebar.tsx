@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
-import { navItems } from "@/lib/navigation";
+import { modulosPermitidos, navItems } from "@/lib/navigation";
+import { useSession } from "@/components/SessionProvider";
 
 interface SidebarProps {
   open: boolean;
@@ -13,6 +14,10 @@ interface SidebarProps {
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const { usuario } = useSession();
+  // El rol "nomina" solo ve Dashboard, Personal y Nómina; el resto de
+  // módulos no se renderiza (ni en el menú ni en el breadcrumb).
+  const visibles = modulosPermitidos(usuario.rol);
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -59,9 +64,9 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           <p className="section-label text-royal-700 dark:text-muted">Menú principal</p>
         </div>
 
-        {/* Navegación: exactamente 5 secciones */}
+        {/* Navegación: solo los módulos permitidos por el rol de la sesión */}
         <nav className="flex-1 space-y-1 px-3 pb-4" aria-label="Navegación principal">
-          {navItems.map((item) => {
+          {visibles.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
             return (

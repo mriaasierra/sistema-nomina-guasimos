@@ -10,11 +10,16 @@ const CLAVE_TEMA = "tema-guasimos";
  */
 export default function ThemeToggle() {
   const alternar = () => {
-    const oscuro = document.documentElement.classList.contains("dark");
-    const siguiente = oscuro ? "claro" : "oscuro";
-    document.documentElement.classList.toggle("dark", !oscuro);
+    const raiz = document.documentElement;
+    const oscuro = raiz.classList.contains("dark");
+    // Suavizado de colores SOLO durante el cambio de tema (clase
+    // `tema-transicion` en globals.css). Sin esto, la regla de transición
+    // vivía siempre activa y pisaba las animaciones de la UI.
+    raiz.classList.add("tema-transicion");
+    window.setTimeout(() => raiz.classList.remove("tema-transicion"), 250);
+    raiz.classList.toggle("dark", !oscuro);
     try {
-      window.localStorage.setItem(CLAVE_TEMA, siguiente);
+      window.localStorage.setItem(CLAVE_TEMA, oscuro ? "claro" : "oscuro");
     } catch {
       // Modo incógnito o almacenamiento bloqueado: el cambio sigue siendo visible.
     }

@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Loader2,
   Plus,
@@ -35,13 +37,10 @@ import {
 import {
   FECHA_CORTE,
   calcularEdad,
-  edadesHijos,
   formatoMoneda,
   hijosDelEmpleado,
   normalizarTexto,
   nombreCompleto,
-  ordenarTallasCamisa,
-  ordenarTallasNumericas,
   type Empleado,
 } from "@/lib/empleados";
 
@@ -50,6 +49,28 @@ const entero = (valor: string): number | null => {
   const numero = Number(valor);
   return Number.isNaN(numero) ? null : numero;
 };
+
+/** Registros por página del directorio de empleados. */
+const REGISTROS_POR_PAGINA = 10;
+
+/**
+ * Números de página a mostrar en la barra de paginación. Con 7 páginas o
+ * menos se listan todas; si no, se muestra una ventana alrededor de la
+ * página actual con "…" en los saltos.
+ */
+function paginacionVentana(actual: number, total: number): (number | "…")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const celdas = new Set<number>([1, total, actual - 1, actual, actual + 1]);
+  const paginas = [...celdas]
+    .filter((n) => n >= 1 && n <= total)
+    .sort((a, b) => a - b);
+  const resultado: (number | "…")[] = [];
+  paginas.forEach((n, i) => {
+    if (i > 0 && n - paginas[i - 1] > 1) resultado.push("…");
+    resultado.push(n);
+  });
+  return resultado;
+}
 
 /** Estilo del tipo de nómina, tolerante a los nombres reales del catálogo. */
 function claseTipoNomina(tipo: string): string {
@@ -126,15 +147,14 @@ export default function PersonalPage() {
   const [tipoNominaFiltro, setTipoNominaFiltro] = useState("Todos");
   const [busqueda, setBusqueda] = useState("");
 
+  // Página actual del directorio (10 registros por página).
+  const [pagina, setPagina] = useState(1);
+
   // Filtros locales sin equivalente directo en el backend.
   const [avanzadosAbiertos, setAvanzadosAbiertos] = useState(false);
   const [edadMin, setEdadMin] = useState("");
   const [edadMax, setEdadMax] = useState("");
   const [tieneHijos, setTieneHijos] = useState<"Todos" | "Si" | "No">("Todos");
-  const [edadHijo, setEdadHijo] = useState("");
-  const [camisaFiltro, setCamisaFiltro] = useState("Todas");
-  const [pantalonFiltro, setPantalonFiltro] = useState("Todos");
-  const [calzadoFiltro, setCalzadoFiltro] = useState("Todos");
   const [fechaActual, setFechaActual] = useState<Date | null>(null);
 
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -151,12 +171,17 @@ export default function PersonalPage() {
   useEffect(() => setFechaActual(new Date()), []);
   const fechaRef = fechaActual ?? FECHA_CORTE;
 
+  // Cambiar la búsqueda o cualquier filtro devuelve a la primera página.
+  useEffect(() => {
+    setPagina(1);
+  }, [busqueda, oficinaFiltro, tipoNominaFiltro, edadMin, edadMax, tieneHijos]);
+
   /**
    * Carga el directorio desde `/api/empleados`.
    *
    * Los filtros de oficina y tipo de nómina viajan al servidor como
    * `oficina_id` / `tipo_nomina_id` (UUID de los catálogos reales). La
-   * búsqueda libre, la edad, los hijos y las tallas se aplican localmente
+   * búsqueda libre, la edad y los hijos se aplican localmente
    * porque cubren campos que el parámetro `q` del backend no indexa.
    */
   const cargar = useCallback(
@@ -217,28 +242,14 @@ export default function PersonalPage() {
     void cargar(catalogos);
   }, [catalogos, cargar]);
 
-  const opcionesCamisa = useMemo(
-    () => ["Todas", ...ordenarTallasCamisa(lista.map((e) => e.tallas.camisa))],
-    [lista],
-  );
-  const opcionesPantalon = useMemo(
-    () => ["Todos", ...ordenarTallasNumericas(lista.map((e) => e.tallas.pantalon))],
-    [lista],
-  );
-  const opcionesCalzado = useMemo(
-    () => ["Todos", ...ordenarTallasNumericas(lista.map((e) => e.tallas.calzado))],
-    [lista],
-  );
-
   const filtrados = useMemo(() => {
     const termino = normalizarTexto(busqueda.trim());
     const minEdad = entero(edadMin);
     const maxEdad = entero(edadMax);
-    const edadHijoNum = entero(edadHijo);
 
     return lista.filter((emp) => {
       // Búsqueda local: incluye los campos que el `q` del backend no indexa
-      // (cargo, oficina, tallas, nombres de familiares).
+      // (cargo, oficina, nombres de familiares).
       const coincideTexto =
         !termino ||
         [
@@ -252,9 +263,6 @@ export default function PersonalPage() {
           emp.departamento,
           emp.tipoNomina,
           ...emp.cargaFamiliar.map((familiar) => familiar.nombre),
-          emp.tallas.camisa,
-          emp.tallas.pantalon,
-          emp.tallas.calzado,
         ].some((campo) => normalizarTexto(campo).includes(termino));
       if (!coincideTexto) return false;
 
@@ -265,28 +273,7 @@ export default function PersonalPage() {
       const hijos = hijosDelEmpleado(emp);
       if (tieneHijos === "Si" && hijos.length === 0) return false;
       if (tieneHijos === "No" && hijos.length > 0) return false;
-      if (
-        edadHijoNum !== null &&
-        !edadesHijos(emp, fechaRef).includes(edadHijoNum)
-      ) {
-        return false;
-      }
 
-      if (
-        camisaFiltro !== "Todas" &&
-        normalizarTexto(emp.tallas.camisa) !== normalizarTexto(camisaFiltro)
-      ) {
-        return false;
-      }
-      if (
-        pantalonFiltro !== "Todos" &&
-        emp.tallas.pantalon !== pantalonFiltro
-      ) {
-        return false;
-      }
-      if (calzadoFiltro !== "Todos" && emp.tallas.calzado !== calzadoFiltro) {
-        return false;
-      }
       return true;
     });
   }, [
@@ -295,12 +282,25 @@ export default function PersonalPage() {
     edadMin,
     edadMax,
     tieneHijos,
-    edadHijo,
-    camisaFiltro,
-    pantalonFiltro,
-    calzadoFiltro,
     fechaRef,
   ]);
+
+  // Paginación local sobre el listado filtrado: 10 registros por página.
+  const totalPaginas = Math.max(
+    1,
+    Math.ceil(filtrados.length / REGISTROS_POR_PAGINA),
+  );
+  // Si los filtros redujeron el listado, la página se ajusta al rango real.
+  const paginaActual = Math.min(pagina, totalPaginas);
+  const inicioPagina = (paginaActual - 1) * REGISTROS_POR_PAGINA;
+  const visibles = filtrados.slice(
+    inicioPagina,
+    inicioPagina + REGISTROS_POR_PAGINA,
+  );
+  const finPagina = Math.min(
+    inicioPagina + REGISTROS_POR_PAGINA,
+    filtrados.length,
+  );
 
   const activos = lista.filter((e) => e.estado === "Activo").length;
   const retirados = lista.filter((e) => e.estado === "Retirado").length;
@@ -312,10 +312,6 @@ export default function PersonalPage() {
     edadMin,
     edadMax,
     tieneHijos !== "Todos",
-    edadHijo,
-    camisaFiltro !== "Todas",
-    pantalonFiltro !== "Todos",
-    calzadoFiltro !== "Todos",
   ].filter(Boolean).length;
   const hayFiltros =
     busqueda !== "" ||
@@ -330,10 +326,6 @@ export default function PersonalPage() {
     setEdadMin("");
     setEdadMax("");
     setTieneHijos("Todos");
-    setEdadHijo("");
-    setCamisaFiltro("Todas");
-    setPantalonFiltro("Todos");
-    setCalzadoFiltro("Todos");
   };
 
   /** Crea (`POST /empleados`) o actualiza (`PUT /empleados/:id`) vía API. */
@@ -468,14 +460,14 @@ export default function PersonalPage() {
 
       {/* Buscador y filtros */}
       <section className="card mt-5 p-4 sm:p-5">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="relative flex-1">
+        <div className="flex flex-col gap-3 xl:flex-row xl:flex-wrap xl:items-center">
+          <div className="relative w-full min-w-[220px] xl:flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar por cédula, nombre, cargo, hijo o talla…"
+              placeholder="Buscar por cédula, nombre, cargo o hijo…"
               className="w-full rounded-lg border border-line bg-surface/70 py-2.5 pl-10 pr-10 text-base text-ink outline-none transition placeholder:text-subtle focus:border-gold/50 focus:ring-2 focus:ring-gold/10"
             />
             {busqueda && (
@@ -490,7 +482,7 @@ export default function PersonalPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 xl:flex xl:items-center">
+          <div className="grid w-full grid-cols-2 gap-3 xl:flex xl:w-auto xl:flex-none xl:items-center">
             <div className="relative">
               <select
                 value={oficinaFiltro}
@@ -594,46 +586,9 @@ export default function PersonalPage() {
                 ]}
                 ariaLabel="Filtrar por tenencia de hijos"
               />
-
-              <div>
-                <p className="section-label mb-2">Edad de los hijos</p>
-                <input
-                  type="number"
-                  min={0}
-                  max={30}
-                  value={edadHijo}
-                  onChange={(e) => setEdadHijo(e.target.value)}
-                  placeholder="Ej. 10"
-                  aria-label="Edad de los hijos"
-                  className={inputCls}
-                />
-              </div>
-
-              <SelectControl
-                label="Talla de camisa"
-                value={camisaFiltro}
-                onChange={setCamisaFiltro}
-                options={opcionesCamisa.map((opcion) => ({ value: opcion, label: opcion }))}
-                ariaLabel="Filtrar por talla de camisa"
-              />
-              <SelectControl
-                label="Talla de pantalón"
-                value={pantalonFiltro}
-                onChange={setPantalonFiltro}
-                options={opcionesPantalon.map((opcion) => ({ value: opcion, label: opcion }))}
-                ariaLabel="Filtrar por talla de pantalón"
-              />
-              <SelectControl
-                label="Talla de zapato"
-                value={calzadoFiltro}
-                onChange={setCalzadoFiltro}
-                options={opcionesCalzado.map((opcion) => ({ value: opcion, label: opcion }))}
-                ariaLabel="Filtrar por talla de zapato"
-              />
             </div>
             <p className="mt-3 text-xs text-subtle">
-              Los filtros se combinan entre sí. La edad de los hijos muestra
-              empleados con algún hijo de la edad indicada.
+              Los filtros se combinan entre sí.
             </p>
           </div>
         )}
@@ -647,12 +602,9 @@ export default function PersonalPage() {
             <p className="mt-0.5 text-sm text-muted">
               {cargando
                 ? "Cargando directorio desde el servidor…"
-                : `Mostrando ${filtrados.length} de ${totalServidor} registros`}
+                : `${filtrados.length} de ${totalServidor} registros`}
             </p>
           </div>
-          <span className="hidden rounded-full border border-line bg-surface/60 px-3 py-1.5 text-xs font-medium text-muted sm:block">
-            Ejercicio fiscal {new Date().getFullYear()}
-          </span>
         </div>
 
         {errorCarga && (
@@ -668,88 +620,56 @@ export default function PersonalPage() {
             <span className="text-sm">Consultando el directorio oficial…</span>
           </div>
         ) : filtrados.length > 0 ? (
+          <>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1320px] border-collapse">
+            <table className="directorio-tabla w-full min-w-[820px] border-collapse">
               <thead>
                 <tr className="border-b border-line/80 bg-surface/40">
                   <th className="table-head">Cédula</th>
                   <th className="table-head">Empleado</th>
                   <th className="table-head">Cargo</th>
                   <th className="table-head">Dependencia</th>
-                  <th className="table-head">Tipo de vinculación</th>
-                  <th className="table-head">Edad</th>
-                  <th className="table-head">Hijos</th>
-                  <th className="table-head" title="Camisa / Pantalón / Zapato">
-                    Tallas (C/P/Z)
-                  </th>
-                  <th className="table-head">Ingreso</th>
+                  <th className="table-head">Vinculación</th>
                   <th className="table-head text-right">Sueldo base</th>
                   <th className="table-head text-center">Estatus</th>
                   <th className="table-head text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/60">
-                {filtrados.map((emp) => {
+                {visibles.map((emp) => {
                   const iniciales = `${emp.nombres[0] ?? ""}${emp.apellidos[0] ?? ""}`.toUpperCase();
-                  const edad = calcularEdad(emp.fechaNacimiento, fechaRef);
-                  const hijos = hijosDelEmpleado(emp);
-                  const detalleHijos =
-                    hijos.length > 0
-                      ? hijos
-                          .map((familiar) => {
-                            const edadFamiliar = calcularEdad(
-                              familiar.fechaNacimiento,
-                              fechaRef,
-                            );
-                            return `${familiar.nombre.split(" ")[0]} (${edadFamiliar ?? "?"} años)`;
-                          })
-                          .join(", ")
-                      : "Sin hijos registrados";
                   return (
                     <tr key={emp.id} className="group transition hover:bg-card/25">
-                      <td className="table-cell font-mono text-base text-muted">{emp.cedula || "—"}</td>
+                      <td className="table-cell font-mono text-muted">{emp.cedula || "—"}</td>
                       <td className="table-cell">
                         <div className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line/70 bg-card/60 text-xs font-semibold text-gold-light transition group-hover:border-gold/40">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line/70 bg-card/60 text-[11px] font-semibold text-gold-light transition group-hover:border-gold/40">
                             {iniciales}
                           </span>
-                          <span>
-                            <span className="block text-base font-medium text-ink">
+                          <span className="min-w-0 whitespace-normal break-words leading-snug">
+                            <span className="block font-medium text-ink">
                               {nombreCompleto(emp)}
                             </span>
-                            <span className="mt-0.5 block text-xs text-muted">{emp.correo || "—"}</span>
+                            <span className="mt-0.5 block text-xs text-muted">
+                              {emp.correo || "—"}
+                            </span>
                           </span>
                         </div>
                       </td>
-                      <td className="table-cell text-base text-muted">{emp.cargo}</td>
-                      <td className="table-cell text-base text-muted">{emp.departamento}</td>
+                      <td className="table-cell whitespace-normal break-words leading-snug text-muted">
+                        <span className="block max-w-[170px]">{emp.cargo}</span>
+                      </td>
+                      <td className="table-cell whitespace-normal break-words leading-snug text-muted">
+                        <span className="block max-w-[170px]">{emp.departamento}</span>
+                      </td>
                       <td className="table-cell">
                         <span
-                          className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${claseTipoNomina(emp.tipoNomina)}`}
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${claseTipoNomina(emp.tipoNomina)}`}
                         >
                           {emp.tipoNomina}
                         </span>
                       </td>
-                      <td className="table-cell text-base text-muted">
-                        {edad === null ? "—" : `${edad} años`}
-                      </td>
-                      <td className="table-cell" title={detalleHijos}>
-                        {hijos.length > 0 ? (
-                          <span className="inline-flex rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
-                            {hijos.length} hijo{hijos.length === 1 ? "" : "s"}
-                          </span>
-                        ) : (
-                          <span className="text-sm text-subtle">Sin hijos</span>
-                        )}
-                      </td>
-                      <td
-                        className="table-cell font-mono text-sm text-muted"
-                        title={`Camisa ${emp.tallas.camisa} · Pantalón ${emp.tallas.pantalon} · Zapato ${emp.tallas.calzado}`}
-                      >
-                        {emp.tallas.camisa} / {emp.tallas.pantalon} / {emp.tallas.calzado}
-                      </td>
-                      <td className="table-cell text-base text-muted">{emp.fechaIngreso || "—"}</td>
-                      <td className="table-cell text-right text-base font-medium text-ink">
+                      <td className="table-cell text-right font-medium text-ink">
                         {formatoMoneda(emp.sueldoBase)}
                       </td>
                       <td className="table-cell text-center">
@@ -759,7 +679,7 @@ export default function PersonalPage() {
                         <button
                           type="button"
                           onClick={() => setSeleccionado(emp)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line/70 px-2.5 py-1.5 text-sm font-medium text-muted transition hover:border-gold/40 hover:bg-gold/10 hover:text-gold"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-line/70 px-2 py-1 text-xs font-medium text-muted transition hover:border-gold/40 hover:bg-gold/10 hover:text-gold"
                         >
                           <Eye className="h-3.5 w-3.5" /> Ver ficha
                         </button>
@@ -770,6 +690,54 @@ export default function PersonalPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Paginación: 10 registros por página */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/80 px-5 py-3">
+            <p className="text-xs text-muted">
+              Mostrando {inicioPagina + 1}–{finPagina} de {filtrados.length}{" "}
+              registro{filtrados.length === 1 ? "" : "s"}
+            </p>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPagina(paginaActual - 1)}
+                disabled={paginaActual <= 1}
+                className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-muted transition hover:border-gold/40 hover:text-gold disabled:pointer-events-none disabled:opacity-40"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Anterior
+              </button>
+              {paginacionVentana(paginaActual, totalPaginas).map((n, i) =>
+                n === "…" ? (
+                  <span key={`sep-${i}`} className="px-1 text-xs text-subtle">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setPagina(n)}
+                    aria-current={n === paginaActual ? "page" : undefined}
+                    className={`min-w-[30px] rounded-lg border px-2 py-1.5 text-xs font-semibold transition ${
+                      n === paginaActual
+                        ? "border-gold/50 bg-gold/10 text-gold"
+                        : "border-line text-muted hover:border-gold/40 hover:text-gold"
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ),
+              )}
+              <button
+                type="button"
+                onClick={() => setPagina(paginaActual + 1)}
+                disabled={paginaActual >= totalPaginas}
+                className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-muted transition hover:border-gold/40 hover:text-gold disabled:pointer-events-none disabled:opacity-40"
+              >
+                Siguiente <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          </>
         ) : (
           <div className="px-5 py-16 text-center">
             <Search className="mx-auto h-8 w-8 text-subtle" />

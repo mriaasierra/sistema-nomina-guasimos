@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Contact,
-  HeartPulse,
   Pencil,
   Plus,
   Save,
@@ -18,16 +17,10 @@ import {
 } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
 import {
-  cargoOficial,
   gradosAcademicos,
-  PORCENTAJES_PROFESIONALIZACION,
   type GradoAcademico,
 } from "@/lib/cargos";
-import {
-  formatoMoneda,
-  type Empleado,
-  type Familiar,
-} from "@/lib/empleados";
+import { type Empleado, type Familiar } from "@/lib/empleados";
 import type { Catalogos } from "@/lib/api/catalogos";
 
 interface EmployeeWizardProps {
@@ -63,20 +56,13 @@ interface FormState {
   tipoNominaId: string;
   estatus: string;
   fechaIngreso: string;
+  /** Años de servicio en otras instituciones (entero ≥ 0, por defecto 0). */
+  antiguedadOtras: string;
   sueldoBase: string;
   banco: string;
   numeroCuenta: string;
   /** Ahorro / Corriente (estándar bancario venezolano). */
   tipoCuenta: string;
-  // Tallas y salud
-  camisa: string;
-  pantalon: string;
-  calzado: string;
-  /** Grupo sanguíneo (O+, O-, A+, A-, B+, B-, AB+, AB-). */
-  tipoSangre: string;
-  tieneEnfermedad: string;
-  enfermedadDetalle: string;
-  enfermedadNotas: string;
 }
 
 const formularioVacio: FormState = {
@@ -96,17 +82,11 @@ const formularioVacio: FormState = {
   tipoNominaId: "",
   estatus: "Activo",
   fechaIngreso: "",
+  antiguedadOtras: "0",
   sueldoBase: "",
   banco: "Banco de Venezuela",
   numeroCuenta: "",
   tipoCuenta: "",
-  camisa: "",
-  pantalon: "",
-  calzado: "",
-  tipoSangre: "",
-  tieneEnfermedad: "No",
-  enfermedadDetalle: "",
-  enfermedadNotas: "",
 };
 
 const familiarVacio: Familiar = {
@@ -157,17 +137,11 @@ function formDesdeEmpleado(empleado: Empleado): FormState {
     tipoNominaId: empleado.tipoNominaId ?? "",
     estatus: empleado.estado === "Retirado" ? "Retirado" : "Activo",
     fechaIngreso: aInputFecha(empleado.fechaIngreso),
+    antiguedadOtras: String(empleado.antiguedadOtras ?? 0),
     sueldoBase: String(empleado.sueldoBase ?? ""),
     banco: empleado.banco || "Banco de Venezuela",
     numeroCuenta: empleado.numeroCuenta ?? "",
     tipoCuenta: empleado.tipoCuenta ?? "",
-    camisa: empleado.tallas.camisa === "—" ? "" : empleado.tallas.camisa,
-    pantalon: empleado.tallas.pantalon === "—" ? "" : empleado.tallas.pantalon,
-    calzado: empleado.tallas.calzado === "—" ? "" : empleado.tallas.calzado,
-    tipoSangre: empleado.salud.tipoSangre ?? "",
-    tieneEnfermedad: empleado.salud.tieneEnfermedad ? "Sí" : "No",
-    enfermedadDetalle: empleado.salud.detalle ?? "",
-    enfermedadNotas: empleado.salud.notas ?? "",
   };
 }
 
@@ -189,12 +163,6 @@ const pasos = [
     short: "Familiar",
     desc: "Familiares a cargo",
     icon: UsersRound,
-  },
-  {
-    label: "Tallas/Salud",
-    short: "Tallas/Salud",
-    desc: "Tallas e información médica",
-    icon: HeartPulse,
   },
 ];
 
@@ -352,23 +320,17 @@ export default function EmployeeWizard({
    * Al elegir un cargo se sugiere el sueldo base de la escala oficial;
    * el valor queda editable porque el backend persiste `sueldo_base`.
    */
+  /**
+   * Selecciona el cargo SIN autocompletar el sueldo base: el monto queda
+   * bajo control exclusivo del usuario (vacío o lo que haya escrito).
+   */
   const seleccionarCargo = (cargoId: string) => {
-    const nombre = catalogos.nombreCargo(cargoId);
-    const config = nombre === "—" ? undefined : cargoOficial(nombre);
-    setForm((prev) => ({
-      ...prev,
-      cargoId,
-      sueldoBase:
-        config && (prev.sueldoBase === "" || prev.cargoId !== cargoId)
-          ? String(config.sueldoBase)
-          : prev.sueldoBase,
-    }));
+    setForm((prev) => ({ ...prev, cargoId }));
     setError("");
     setErroresCampos((prev) => {
-      if (!("cargoId" in prev) && !("sueldoBase" in prev)) return prev;
+      if (!("cargoId" in prev)) return prev;
       const copia = { ...prev };
       delete copia.cargoId;
-      if (config) delete copia.sueldoBase;
       return copia;
     });
   };
@@ -405,8 +367,6 @@ export default function EmployeeWizard({
    *   valor por defecto y el número de cuenta es opcional.
    * - Familiar: sin obligatorios, pero una fila con cédula o fecha y sin
    *   nombre se considera incompleta.
-   * - Tallas/Salud: tallas opcionales; si declara una condición médica
-   *   debe describirla.
    */
   const validarPaso = (indice: number): Record<string, string> => {
     const errores: Record<string, string> = {};
@@ -438,6 +398,14 @@ export default function EmployeeWizard({
       if (!form.fechaIngreso) {
         errores.fechaIngreso = "Indique la fecha de ingreso.";
       }
+      const otras = form.antiguedadOtras.trim();
+      if (otras !== "") {
+        const anios = Number(otras);
+        if (!Number.isInteger(anios) || anios < 0) {
+          errores.antiguedadOtras =
+            "Indique un número entero de años (0 o más), o deje 0.";
+        }
+      }
       if (!form.sueldoBase.trim()) {
         errores.sueldoBase = "Indique el sueldo base (Bs.).";
       } else {
@@ -457,13 +425,6 @@ export default function EmployeeWizard({
             "Indique el nombre del familiar o deje la fila vacía.";
         }
       });
-    }
-
-    if (indice === 3) {
-      if (form.tieneEnfermedad === "Sí" && !form.enfermedadDetalle.trim()) {
-        errores.enfermedadDetalle =
-          "Describa la condición médica declarada o márquela como 'No'.";
-      }
     }
 
     return errores;
@@ -561,20 +522,10 @@ export default function EmployeeWizard({
       banco: form.banco,
       numeroCuenta: form.numeroCuenta,
       tipoCuenta: form.tipoCuenta,
+      antiguedadOtras: form.antiguedadOtras.trim() === ""
+        ? 0
+        : Math.max(0, Math.floor(Number(form.antiguedadOtras))),
       cargaFamiliar,
-      tallas: {
-        camisa: form.camisa || "—",
-        pantalon: form.pantalon || "—",
-        calzado: form.calzado || "—",
-      },
-      salud: {
-        tipoSangre: form.tipoSangre,
-        enfermedades: form.enfermedadDetalle || "Ninguna",
-        observaciones: form.enfermedadNotas || "Sin observaciones",
-        tieneEnfermedad: form.tieneEnfermedad === "Sí",
-        detalle: form.enfermedadDetalle,
-        notas: form.enfermedadNotas,
-      },
       // UUIDs reales de los catálogos, tal como los espera el backend.
       cargoId: form.cargoId,
       oficinaId: form.oficinaId,
@@ -583,12 +534,6 @@ export default function EmployeeWizard({
 
     onSave(resultado);
   };
-
-  const nombreCargo = catalogos.nombreCargo(form.cargoId);
-  const configCargo = nombreCargo === "—" ? undefined : cargoOficial(nombreCargo);
-  const porcentajeProfesionalizacion = esGradoAcademico(form.gradoAcademico)
-    ? PORCENTAJES_PROFESIONALIZACION[form.gradoAcademico]
-    : 0;
 
   const opcionesCargo = catalogos.cargos.map((cargo) => ({
     value: cargo.id,
@@ -726,6 +671,19 @@ export default function EmployeeWizard({
             error={erroresCampos.fechaIngreso}
           />
           <Field
+            label="Años en otras instituciones (opcional)"
+            value={form.antiguedadOtras}
+            onChange={set("antiguedadOtras")}
+            type="number"
+            placeholder="0"
+            error={erroresCampos.antiguedadOtras}
+          />
+          <p className="mt-1 text-xs leading-relaxed text-muted sm:col-span-2">
+            Años de servicio reconocidos en otras instituciones. Se suman a los
+            años en la alcaldía para calcular la prima de antigüedad (1% por año,
+            tope 30%). Déjelo en 0 si no aplica.
+          </p>
+          <Field
             label="Sueldo base (Bs.)"
             value={form.sueldoBase}
             onChange={set("sueldoBase")}
@@ -734,9 +692,8 @@ export default function EmployeeWizard({
             error={erroresCampos.sueldoBase}
           />
           <p className="mt-1 text-xs leading-relaxed text-muted sm:col-span-2">
-            {configCargo
-              ? `Escala oficial para ${nombreCargo}: ${formatoMoneda(configCargo.sueldoBase)} · S.S.O. ${formatoMoneda(configCargo.sso)} · P.I.E. ${formatoMoneda(configCargo.pje)} · Profesionalización ${Math.round(porcentajeProfesionalizacion * 100)}%.`
-              : "El sueldo base se sugiere desde la escala oficial al elegir el cargo y queda editable."}
+            El sueldo base se ingresa manualmente; no se autocompleta al
+            elegir el cargo.
           </p>
           <SelectField
             label="Banco"
@@ -748,6 +705,7 @@ export default function EmployeeWizard({
               { value: "Banco Provincial", label: "Banco Provincial" },
               { value: "BOD", label: "BOD" },
               { value: "Banco Bis", label: "Banco Bis" },
+              { value: "Banco Digital de los Trabajadores", label: "Banco Digital de los Trabajadores" },
             ]}
           />
           <SelectField
@@ -836,64 +794,6 @@ export default function EmployeeWizard({
         </div>
       </>
     );
-  } else {
-    contenido = (
-      <>
-        <SectionTitle
-          title="Tallas/Salud"
-          subtitle="Tallas de dotación, grupo sanguíneo y condición de salud relevante para el puesto."
-        />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <SelectField
-            label="Tipo de sangre"
-            value={form.tipoSangre}
-            onChange={set("tipoSangre")}
-            placeholder="Seleccione el tipo de sangre"
-            options={["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map(
-              (tipo) => ({ value: tipo, label: tipo }),
-            )}
-          />
-          <SelectField
-            label="Talla de camisa"
-            value={form.camisa}
-            onChange={set("camisa")}
-            options={["XS", "S", "M", "L", "XL", "XXL"].map((talla) => ({
-              value: talla,
-              label: talla,
-            }))}
-          />
-          <Field label="Talla de pantalón" value={form.pantalon} onChange={set("pantalon")} placeholder="Ej. 32" />
-          <Field label="Talla de zapato (calzado)" value={form.calzado} onChange={set("calzado")} placeholder="Ej. 41" />
-          <SelectField
-            label="¿Presenta alguna condición médica?"
-            value={form.tieneEnfermedad}
-            onChange={set("tieneEnfermedad")}
-            options={[
-              { value: "No", label: "No" },
-              { value: "Sí", label: "Sí" },
-            ]}
-          />
-          <Field
-            label="Condición médica / alergias"
-            value={form.enfermedadDetalle}
-            onChange={set("enfermedadDetalle")}
-            placeholder="Ej. Hipertensión controlada"
-            wide
-            error={erroresCampos.enfermedadDetalle}
-          />
-          <label className="sm:col-span-2">
-            <span className={labelCls}>Notas médicas</span>
-            <textarea
-              value={form.enfermedadNotas}
-              onChange={(e) => set("enfermedadNotas")(e.target.value)}
-              rows={3}
-              placeholder="Información adicional relevante"
-              className={inputCls}
-            />
-          </label>
-        </div>
-      </>
-    );
   }
 
   return (
@@ -922,7 +822,7 @@ export default function EmployeeWizard({
               </h2>
               <p className="mt-0.5 text-sm text-muted">
                 {editando
-                  ? `Modificación de ficha · ${empleado?.id} · Alcaldía Bolivariana del Municipio Guásimos`
+                  ? "Modificación de ficha · Alcaldía Bolivariana del Municipio Guásimos"
                   : "Registro de personal · Alcaldía Bolivariana del Municipio Guásimos"}
               </p>
             </div>

@@ -3,6 +3,7 @@
 const { Router } = require("express");
 const domain = require("../config/domain");
 const { authenticateToken } = require("../middlewares/authenticateToken");
+const { authorizeRoles } = require("../middlewares/authorizeRoles");
 
 const authRoutes = require("./auth.routes");
 const oficinaRoutes = require("./oficina.routes");
@@ -64,25 +65,32 @@ router.use("/auth", authRoutes);
 // A partir de aquí todas las rutas requieren un JWT válido.
 router.use(authenticateToken);
 
+// Módulos de gestión de personal y nómina: disponibles para todos los
+// roles autenticados (el rol "nomina" usa Dashboard, Empleados y Nómina).
 router.use("/oficinas", oficinaRoutes);
 router.use("/cargos", cargoRoutes);
 router.use("/tipos-nomina", tipoNominaRoutes);
 router.use("/empleados", empleadoRoutes);
 router.use("/nominas-periodos", nominaPeriodoRoutes);
 router.use("/pagos-historial", pagoHistorialRoutes);
-router.use("/vacaciones", vacacionRoutes);
-router.use("/bonos-especiales", bonoEspecialRoutes);
+
+// Módulos restringidos al superadministrador: vacaciones, bonos
+// vacacionales, prestaciones, utilidades y liquidaciones, además de la
+// administración de usuarios, auditoría y bonos especiales. El rol
+// "nomina" recibe 403 en todos sus endpoints.
+router.use("/vacaciones", authorizeRoles("admin"), vacacionRoutes);
+router.use("/bonos-especiales", authorizeRoles("admin"), bonoEspecialRoutes);
 
 // Ruta principal conforme a la tabla real `tasa_bcv`; se conserva
 // el alias plural por compatibilidad con integraciones anteriores.
 router.use("/tasa-bcv", tasaBcvRoutes);
 router.use("/tasas-bcv", tasaBcvRoutes);
 
-router.use("/usuarios", usuarioRoutes);
-router.use("/audit-log", auditLogRoutes);
-router.use("/bonos-vacacionales", bonoVacacionalRoutes);
-router.use("/prestaciones-sociales", prestacionSocialRoutes);
-router.use("/utilidades", utilidadRoutes);
-router.use("/liquidaciones", liquidacionRoutes);
+router.use("/usuarios", authorizeRoles("admin"), usuarioRoutes);
+router.use("/audit-log", authorizeRoles("admin"), auditLogRoutes);
+router.use("/bonos-vacacionales", authorizeRoles("admin"), bonoVacacionalRoutes);
+router.use("/prestaciones-sociales", authorizeRoles("admin"), prestacionSocialRoutes);
+router.use("/utilidades", authorizeRoles("admin"), utilidadRoutes);
+router.use("/liquidaciones", authorizeRoles("admin"), liquidacionRoutes);
 
 module.exports = router;

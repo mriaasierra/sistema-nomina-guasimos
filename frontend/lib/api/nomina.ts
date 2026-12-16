@@ -171,17 +171,26 @@ export async function procesarNomina(opciones: {
         antiguedadPorAnio: 0.01,
         antiguedadMaxima: 0.3,
         /**
-         * Deducciones de ley sobre el Pago Mensual (planilla impresa),
-         * no sobre el sueldo base: F.A.O.V. 1% y T.S.S. 3%.
+         * Deducciones de ley (planilla impresa): F.A.O.V. 1% sobre el
+         * Pago Mensual completo; T.S.S. 3% sobre el Pago Mensual SIN la
+         * prima de profesionalización (regla confirmada con las
+         * planillas reales; para empleados sin prima ambas bases
+         * coinciden). El Pago Mensual equivale a Monto a Otorgar × 2.
          */
         faov: 0.01,
         tss: 0.03,
+        faovBase: "pago_mensual",
+        tssBase: "pago_mensual_sin_profesionalizacion",
         /**
-         * Prorrateo institucional de la planilla quincenal: cada prima se
-         * asigna por su mitad (valor quincenal = monto mensual / 2) y el
-         * Monto a Otorgar = Quincena + primas quincenales.
+         * Prorrateo quincenal de las primas salariales:
+         * Profesionalización y Antigüedad se otorgan por su mitad
+         * (valor quincenal = monto mensual / 2). La Prima por Hijo NO se
+         * prorratea: es un beneficio fijo (cantidad × 6,25) que se paga
+         * completo en cada quincena.
          */
         prorrateoQuincenal: 0.5,
+        primaPorHijoProrrateo: 1,
+        pagoMensualBase: "monto_a_otorgar_x2",
       },
       generadoEn: hoy.toISOString(),
     },

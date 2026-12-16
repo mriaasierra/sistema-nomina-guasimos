@@ -19,6 +19,7 @@ import {
 import FechaActual from "@/components/FechaActual";
 import StatusBadge from "@/components/StatusBadge";
 import TasaBcvCard from "@/components/TasaBcvCard";
+import { useSession } from "@/components/SessionProvider";
 import { vencimientos, type MovementType } from "@/lib/data";
 import {
   cargarDashboard,
@@ -34,15 +35,17 @@ const movementIcons: Record<MovementType, LucideIcon> = {
 };
 
 export default function DashboardPage() {
+  const { usuario } = useSession();
   const [datos, setDatos] = useState<DatosDashboard | null>(null);
   const [error, setError] = useState("");
 
   // Carga el resumen ejecutivo desde los endpoints reales del backend.
+  // El rol filtra las fuentes restringidas (vacaciones, bonos, liquidaciones).
   useEffect(() => {
     let cancelado = false;
     (async () => {
       try {
-        const resumen = await cargarDashboard();
+        const resumen = await cargarDashboard(usuario.rol);
         if (!cancelado) setDatos(resumen);
       } catch (e) {
         if (!cancelado) {
@@ -57,7 +60,7 @@ export default function DashboardPage() {
     return () => {
       cancelado = true;
     };
-  }, []);
+  }, [usuario.rol]);
 
   if (!datos) {
     return (
@@ -228,7 +231,6 @@ export default function DashboardPage() {
                               <span className="block text-base font-medium text-ink">
                                 {mov.type}
                               </span>
-                              <span className="block text-xs text-subtle">{mov.id}</span>
                             </div>
                           </div>
                         </td>

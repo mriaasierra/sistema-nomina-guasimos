@@ -14,18 +14,20 @@ const domain = Object.freeze({
   primaPorHijoMoneda: "Bs.",
 
   /**
-   * Prorrateo de la planilla quincenal: Profesionalización, Antigüedad e
-   * Hijo se calculan sobre el salario mensual pero se otorgan por su mitad
-   * en cada quincena (valor quincenal = monto mensual / 2).
-   * Ej.: Sueldo 348,00 con 1% de antigüedad → 3,48 mensual → 1,74 quincenal.
+   * Prorrateo de la planilla quincenal para las primas salariales:
+   * Profesionalización y Antigüedad se calculan sobre el salario mensual
+   * pero se otorgan por su mitad en cada quincena.
+   * La Prima por Hijo NO se prorratea: es un beneficio fijo por hijo
+   * (cantidad × 6,25) que se paga completo en cada quincena
+   * (ej.: 2 hijos → Bs. 12,50).
    */
   prorrateoQuincenal: 0.5,
 
   /**
    * Deducciones de ley sobre el Pago Mensual (planilla impresa de la
-   * Alcaldía), nunca sobre el sueldo base solo:
-   * F.A.O.V. 1% (ej.: pago 351,48 → 3,5148 → cierre 3,51) y
-   * T.S.S. 3% (ej.: pago 351,48 → 10,5444 → cierre 10,54).
+   * Alcaldía): F.A.O.V. 1% sobre el Pago Mensual completo y T.S.S. 3%
+   * sobre el Pago Mensual SIN la prima de profesionalización.
+   * Ej.: pago 464,93 con prof. 87,00 → F.A.O.V. 4,65 · T.S.S. 11,34.
    */
   faovPagoMensual: 0.01,
   tssPagoMensual: 0.03,

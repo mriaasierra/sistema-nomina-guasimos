@@ -1,28 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { jsPDF } from "jspdf";
 import {
   AlertTriangle,
   Briefcase,
   Contact,
-  HeartPulse,
+  FileDown,
   IdCard,
   Mail,
   MapPin,
   Pencil,
   Phone,
+  Printer,
   UserRoundMinus,
   UsersRound,
   X,
 } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
 import StatusBadge from "@/components/StatusBadge";
+import { fijarPaginaImpresion } from "@/lib/print";
 import {
   calcularEdad,
   edadesHijos,
+  formatoAniosOtras,
   formatoMoneda,
+  formatoTiempoServicio,
   hijosDelEmpleado,
   nombreCompleto,
+  tiempoServicio,
   type Empleado,
 } from "@/lib/empleados";
 
@@ -64,7 +70,6 @@ const secciones = [
   { label: "Personales", icon: Contact },
   { label: "Laborales y Bancarios", icon: Briefcase },
   { label: "Carga Familiar", icon: UsersRound },
-  { label: "Tallas/Salud", icon: HeartPulse },
 ];
 
 export default function EmployeeDetail({
@@ -94,6 +99,12 @@ export default function EmployeeDetail({
     return () => window.removeEventListener("keydown", handler);
   }, [empleado, onClose, confirmandoBaja]);
 
+  // La ficha imprime en carta vertical (la orientación la fija el helper).
+  useEffect(() => {
+    if (!empleado) return;
+    return fijarPaginaImpresion("portrait", "12mm");
+  }, [empleado]);
+
   if (!empleado) return null;
 
   const iniciales = `${empleado.nombres[0] ?? ""}${empleado.apellidos[0] ?? ""}`.toUpperCase();
@@ -102,9 +113,290 @@ export default function EmployeeDetail({
 
   const yaDesactivado = empleado.estado === "Retirado";
 
+  // ── Datos consolidados de TODAS las pestañas ──────────────────────
+  // Se construyen al abrir la ficha (el objeto `empleado` ya llega
+  // completo desde el servidor, sin carga diferida por pestaña), así la
+  // hoja de impresión y el PDF siempre incluyen la información íntegra.
+  const datosPersonales: Array<[string, string]> = [
+    ["Cédula de identidad", empleado.cedula || "—"],
+    ["Fecha de nacimiento", empleado.fechaNacimiento || "—"],
+    ["Edad", textoEdad(empleado.fechaNacimiento)],
+    ["Lugar de nacimiento", empleado.lugarNacimiento || "—"],
+    ["Estado civil", empleado.estadoCivil || "—"],
+    ["Género", empleado.genero || "—"],
+    ["Teléfono", empleado.telefono || "—"],
+    ["Correo electrónico", empleado.correo || "—"],
+    ["Dirección de habitación", empleado.direccion || "—"],
+  ];
+
+  const datosLaborales: Array<[string, string]> = [
+    ["Cargo", empleado.cargo || "—"],
+    ["Grado académico", empleado.gradoAcademico || "—"],
+    ["Oficina / Dependencia", empleado.departamento || "—"],
+    ["Tipo de vinculación", empleado.tipoVinculacion || empleado.tipoNomina || "—"],
+    ["Fecha de ingreso", empleado.fechaIngreso || "—"],
+    ["Antigüedad en la Alcaldía", formatoTiempoServicio(tiempoServicio(empleado.fechaIngreso))],
+    ["Años en otras instituciones", formatoAniosOtras(empleado.antiguedadOtras)],
+    ["Sueldo base", formatoMoneda(empleado.sueldoBase)],
+    ["Estatus", empleado.estado],
+    ["Banco", empleado.banco || "—"],
+    ["Tipo de cuenta", empleado.tipoCuenta || "—"],
+    ["Número de cuenta", empleado.numeroCuenta || "—"],
+  ];
+
+  const fechaEmision = new Date().toLocaleDateString("es-VE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+
+  // ── Imprimir: hoja carta vertical vía window.print() ──────────────
+  const imprimirFicha = () => {
+    window.print();
+  };
+
+  // ── Descargar: PDF carta vertical generado en el navegador ────────
+  const descargarFicha = () => {
+    const doc = new jsPDF({
+      orientation: "portrait",
+      unit: "mm",
+      format: "letter",
+    });
+    const ancho = doc.internal.pageSize.getWidth();
+    const alto = doc.internal.pageSize.getHeight();
+    const margen = 15;
+    let y = 0;
+
+    const nuevaPagina = () => {
+      doc.addPage("letter", "portrait");
+      y = margen;
+    };
+
+    const encabezado = () => {
+      y = margen;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.setTextColor(30, 58, 95);
+      doc.text("Alcaldía Bolivariana del Municipio Guásimos", margen, y);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(100);
+      doc.text("Dirección de Recursos Humanos · Ficha del Empleado", margen, y + 5);
+      doc.text(`Emitida: ${fechaEmision}`, ancho - margen, y + 5, { align: "right" });
+      doc.setDrawColor(249, 115, 22);
+      doc.setLineWidth(0.8);
+      doc.line(margen, y + 8, ancho - margen, y + 8);
+      y += 14;
+    };
+
+    const tituloSeccion = (titulo: string) => {
+      if (y > alto - 30) nuevaPagina();
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10.5);
+      doc.setTextColor(194, 65, 12);
+      doc.text(titulo.toUpperCase(), margen, y);
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.3);
+      doc.line(margen, y + 1.8, ancho - margen, y + 1.8);
+      y += 7;
+    };
+
+    const campo = (etiqueta: string, valor: string) => {
+      if (y > alto - 12) nuevaPagina();
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(120);
+      doc.text(etiqueta, margen, y);
+      doc.setFontSize(9.5);
+      doc.setTextColor(20);
+      const lineas = doc.splitTextToSize(valor || "—", ancho - margen * 2 - 52) as string[];
+      doc.text(lineas, margen + 52, y);
+      y += Math.max(5, lineas.length * 4.6);
+    };
+
+    encabezado();
+
+    // Empleado destacado.
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(20);
+    doc.text(nombreCompleto(empleado), margen, y);
+    y += 6;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(90);
+    doc.text(
+      `${empleado.cargo} · ${empleado.departamento} · ${empleado.estado}`,
+      margen,
+      y,
+    );
+    y += 9;
+
+    const secciones: Array<[string, Array<[string, string]>]> = [
+      ["Datos personales", datosPersonales],
+      ["Datos laborales y bancarios", datosLaborales],
+    ];
+    for (const [titulo, campos] of secciones) {
+      tituloSeccion(titulo);
+      for (const [etiqueta, valor] of campos) campo(etiqueta, valor);
+      y += 3;
+    }
+
+    tituloSeccion("Carga familiar");
+    if (empleado.cargaFamiliar.length === 0) {
+      campo("Familiares a cargo", "Sin carga familiar registrada");
+    } else {
+      empleado.cargaFamiliar.forEach((f, i) => {
+        campo(
+          `Familiar ${i + 1} · ${f.parentesco}`,
+          `${f.nombre}${f.cedula ? ` · C.I. ${f.cedula}` : ""} · Nac. ${f.fechaNacimiento} · ${textoEdad(f.fechaNacimiento)}`,
+        );
+      });
+      campo(
+        "Hijos registrados",
+        hijos.length > 0
+          ? `${hijos.length} hijo(s) · edades: ${edadesHijo.map((e) => `${e} años`).join(", ")}`
+          : "Sin hijos",
+      );
+    }
+    y += 3;
+
+    // Pie institucional y numeración de páginas.
+    const paginas = doc.getNumberOfPages();
+    for (let pagina = 1; pagina <= paginas; pagina++) {
+      doc.setPage(pagina);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(150);
+      doc.text(
+        "Documento generado automáticamente por el Sistema de Nómina · Alcaldía Bolivariana del Municipio Guásimos",
+        margen,
+        alto - 8,
+      );
+      doc.text(`Página ${pagina} de ${paginas}`, ancho - margen, alto - 8, {
+        align: "right",
+      });
+    }
+
+    const slug = nombreCompleto(empleado)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase();
+    doc.save(`ficha-empleado-${slug || "sin-nombre"}.pdf`);
+  };
+
   return (
     <>
     <ModalPortal>
+    {/* Hoja de impresión: TODAS las secciones de la ficha en carta
+        vertical. Oculta en pantalla; el CSS de impresión la muestra y
+        oculta el resto de la interfaz (fondo oscuro, botones, tabs). */}
+    <div className="ficha-print-sheet" aria-hidden="true">
+      <div className="mx-auto w-full max-w-[190mm] bg-white text-slate-900">
+        <div className="border-b-2 border-[#F97316] pb-3">
+          <p className="text-[13px] font-bold uppercase leading-tight tracking-wide text-[#1e3a5f]">
+            Alcaldía Bolivariana del Municipio Guásimos
+          </p>
+          <p className="mt-1 text-[10px] font-medium text-slate-500">
+            Dirección de Recursos Humanos · Ficha del Empleado
+          </p>
+        </div>
+
+        <div className="mt-4">
+          <h1 className="text-[16px] font-bold leading-tight text-slate-900">
+            {nombreCompleto(empleado)}
+          </h1>
+          <p className="mt-1 text-[11px] font-medium text-slate-600">
+            {empleado.cargo} · {empleado.departamento} · {empleado.estado} · Emitida el {fechaEmision}
+          </p>
+        </div>
+
+        <section className="mt-4">
+          <h2 className="ficha-seccion-titulo border-b border-slate-300 pb-1 text-[11px] font-bold uppercase tracking-wide text-[#c2410c]">
+            Datos personales
+          </h2>
+          <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5">
+            {datosPersonales.map(([etiqueta, valor]) => (
+              <div key={etiqueta} className="text-[10px] leading-snug">
+                <dt className="font-medium uppercase tracking-wide text-slate-500">
+                  {etiqueta}
+                </dt>
+                <dd className="mt-0.5 break-words font-semibold text-slate-900">
+                  {valor}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="mt-4">
+          <h2 className="ficha-seccion-titulo border-b border-slate-300 pb-1 text-[11px] font-bold uppercase tracking-wide text-[#c2410c]">
+            Datos laborales y bancarios
+          </h2>
+          <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5">
+            {datosLaborales.map(([etiqueta, valor]) => (
+              <div key={etiqueta} className="text-[10px] leading-snug">
+                <dt className="font-medium uppercase tracking-wide text-slate-500">
+                  {etiqueta}
+                </dt>
+                <dd className="mt-0.5 break-words font-semibold text-slate-900">
+                  {valor}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="mt-4">
+          <h2 className="ficha-seccion-titulo border-b border-slate-300 pb-1 text-[11px] font-bold uppercase tracking-wide text-[#c2410c]">
+            Carga familiar
+          </h2>
+          {empleado.cargaFamiliar.length > 0 ? (
+            <table className="mt-2">
+              <thead>
+                <tr>
+                  <th className="text-left">N°</th>
+                  <th className="text-left">Nombre completo</th>
+                  <th className="text-left">Parentesco</th>
+                  <th className="text-left">Cédula</th>
+                  <th className="text-left">Fecha de nacimiento</th>
+                  <th className="text-left">Edad</th>
+                </tr>
+              </thead>
+              <tbody>
+                {empleado.cargaFamiliar.map((f, i) => (
+                  <tr key={`${f.cedula}-${i}`}>
+                    <td>{i + 1}</td>
+                    <td>{f.nombre}</td>
+                    <td>{f.parentesco}</td>
+                    <td>{f.cedula || "—"}</td>
+                    <td>{f.fechaNacimiento}</td>
+                    <td>{textoEdad(f.fechaNacimiento)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="mt-2 text-[10px] font-medium text-slate-600">
+              Sin carga familiar registrada.
+            </p>
+          )}
+          <p className="mt-1.5 text-[10px] font-medium text-slate-600">
+            {hijos.length > 0
+              ? `Hijos registrados: ${hijos.length} · edades: ${edadesHijo.map((e) => `${e} años`).join(", ")}`
+              : "Sin hijos registrados."}
+          </p>
+        </section>
+
+        <p className="mt-5 border-t border-slate-300 pt-2 text-center text-[8px] text-slate-500">
+          Documento generado automáticamente por el Sistema de Nómina · Alcaldía Bolivariana del Municipio Guásimos ·
+          Dirección de Recursos Humanos
+        </p>
+      </div>
+    </div>
+
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
       onMouseDown={(e) => {
@@ -206,6 +498,8 @@ export default function EmployeeDetail({
               <Detalle label="Oficina / Dependencia" valor={empleado.departamento} />
               <Detalle label="Tipo de vinculación" valor={empleado.tipoVinculacion || empleado.tipoNomina || "—"} />
               <Detalle label="Fecha de ingreso" valor={empleado.fechaIngreso || "—"} />
+              <Detalle label="Antigüedad en la Alcaldía" valor={formatoTiempoServicio(tiempoServicio(empleado.fechaIngreso))} />
+              <Detalle label="Años en otras instituciones" valor={formatoAniosOtras(empleado.antiguedadOtras)} />
               <Detalle label="Sueldo base" valor={formatoMoneda(empleado.sueldoBase)} />
               <Detalle label="Estatus" valor={empleado.estado} />
               <div className="sm:col-span-2 mt-1 border-t border-line pt-4">
@@ -287,44 +581,6 @@ export default function EmployeeDetail({
               )}
             </div>
           )}
-
-          {seccion === 3 && (
-            <div className="space-y-6">
-              <div>
-                <p className="section-label mb-3 text-gold/70">Tallas de dotación</p>
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold/25 bg-gold/[0.06] px-4 py-3">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wider text-muted">
-                      Código de dotación (C/P/Z)
-                    </p>
-                    <p className="mt-1 font-mono text-base font-semibold text-gold-light">
-                      {empleado.tallas.camisa} / {empleado.tallas.pantalon} / {empleado.tallas.calzado}
-                    </p>
-                  </div>
-                  <span className="text-xs text-subtle">
-                    Camisa / Pantalón / Zapato
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <Detalle label="Camisa" valor={empleado.tallas.camisa} />
-                  <Detalle label="Pantalón" valor={empleado.tallas.pantalon} />
-                  <Detalle label="Zapato (calzado)" valor={empleado.tallas.calzado} />
-                </div>
-              </div>
-              <div>
-                <p className="section-label mb-3 text-gold/70">Información de salud</p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Detalle label="Tipo de sangre" valor={empleado.salud.tipoSangre || "—"} />
-                  <Detalle label="Discapacidad" valor={empleado.salud.discapacidad ?? "—"} />
-                  <Detalle label="Alergias" valor={empleado.salud.alergias ?? "—"} />
-                  <Detalle label="Condición médica" valor={empleado.salud.detalle ?? empleado.salud.enfermedades ?? "Ninguna"} />
-                  <div className="sm:col-span-2">
-                    <Detalle label="Notas médicas" valor={empleado.salud.notas ?? empleado.salud.observaciones ?? "Sin observaciones"} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Pie con acciones principales */}
@@ -337,6 +593,22 @@ export default function EmployeeDetail({
               className="rounded-lg border border-line px-3.5 py-2.5 text-sm font-medium text-muted transition hover:border-gold/40 hover:text-gold"
             >
               Cerrar
+            </button>
+            <button
+              type="button"
+              onClick={imprimirFicha}
+              title="Imprimir la ficha completa en tamaño carta vertical"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-2.5 text-sm font-medium text-muted transition hover:border-gold/40 hover:text-gold"
+            >
+              <Printer className="h-4 w-4" /> Imprimir
+            </button>
+            <button
+              type="button"
+              onClick={descargarFicha}
+              title="Descargar la ficha completa en PDF (carta vertical)"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-2.5 text-sm font-medium text-muted transition hover:border-gold/40 hover:text-gold"
+            >
+              <FileDown className="h-4 w-4" /> Descargar
             </button>
             <button
               type="button"

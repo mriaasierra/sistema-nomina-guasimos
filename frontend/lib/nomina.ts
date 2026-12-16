@@ -19,6 +19,7 @@ import {
   esHijo,
   formatoMoneda,
   nombreCompleto,
+  normalizarTexto,
   type Empleado,
   type TipoNomina,
 } from "./empleados";
@@ -73,7 +74,7 @@ export interface CalculoNomina {
   primaProfesionalizacion: number;
   /** Prima de antigüedad de la quincena (monto mensual / 2). */
   primaAntiguedad: number;
-  /** Prima por hijo de la quincena (monto mensual / 2). */
+  /** Prima por hijo: cantidad de hijos × 6,25, completa en la quincena. */
   primaPorHijo: number;
   /** Total de asignaciones quincenales: Quincena + primas quincenales. */
   montoAOtorgar: number;
@@ -82,6 +83,7 @@ export interface CalculoNomina {
   sso: number;
   pje: number;
   faov: number;
+  /** T.S.S.: 3% del Pago Mensual sin la prima de profesionalización. */
   tss: number;
   totalDed: number;
   montoAPagar: number;
@@ -104,8 +106,9 @@ export interface RegistroNomina {
 export const redondear = (valor: number) => Math.round(valor * 100) / 100;
 
 /**
- * Porcentajes de ley aplicados al Pago Mensual (planilla impresa de la
- * Alcaldía): F.A.O.V. 1% y T.S.S. 3% — nunca sobre el sueldo base solo.
+ * Porcentajes de ley (planilla impresa de la Alcaldía): F.A.O.V. 1%
+ * sobre el Pago Mensual completo y T.S.S. 3% sobre el Pago Mensual SIN
+ * la prima de profesionalización — nunca sobre el sueldo base solo.
  * S.S.O. y P.I.E. no aparecen aquí porque son montos fijos por cargo
  * (ver `cargosOficiales` en `lib/cargos.ts`).
  */
@@ -114,10 +117,20 @@ export const PORCENTAJES_DEDUCCION = {
   tss: 0.03,
 } as const;
 
+/**
+ * S.S.O. y P.I.E. para cargos sin escala fija (nuevos, pendientes o sin
+ * registro en `cargosOficiales`): porcentaje sobre el sueldo base ingresado.
+ * Los cargos oficiales conservan sus montos fijos.
+ */
+export const PORCENTAJES_SIN_ESCALA = {
+  sso: 0.02,
+  pje: 0.005,
+} as const;
+
 /** Monto fijo entregado por cada hijo registrado en la carga familiar. */
 export const PRIMA_POR_HIJO = 6.25;
 
-/** Antigüedad: 1% por año cumplido, con tope del 30% del sueldo base. */
+/** Antigüedad: 1% por año (en la alcaldía + en otras instituciones), tope del 30% del sueldo base. */
 export const PORCENTAJE_ANTIGUEDAD_POR_ANIO = 0.01;
 export const PORCENTAJE_ANTIGUEDAD_MAXIMO = 0.3;
 
@@ -145,19 +158,34 @@ function aniosCumplidos(fecha: string, referencia: Date): number {
 }
 
 /**
+ * Los empleados de "Comisión de servicio" no forman parte de la planilla
+ * quincenal: no se calculan, no se incluyen en los totales ni generan
+ * pagos ni recibos de este período. Siguen visibles en Personal.
+ */
+export function excluidoDeNomina(empleado: Empleado): boolean {
+  return normalizarTexto(empleado.tipoNomina ?? "") === "comision de servicio";
+}
+
+/**
  * Calcula la planilla quincenal siguiendo el formato oficial:
  * - Sueldo Base: monto mensual según el cargo (catálogo oficial en Bs.).
  * - Quincena: exactamente el 50% del sueldo base.
- * - Primas (Profesionalización, Antigüedad e Hijo): se calculan sobre el
- *   salario mensual, pero en la planilla quincenal se otorga la mitad
- *   del monto mensual (`monto_mensual / 2`; ej.: 348 × 1% = 3,48 → 1,74).
+ * - Profesionalización y Antigüedad: se calculan sobre el salario
+ *   mensual y se otorgan por su mitad en la planilla quincenal
+ *   (`monto_mensual / 2`; ej.: 348 × 1% = 3,48 → 1,74).
+ * - Prima por Hijo: beneficio FIJO por cada hijo registrado
+ *   (`cantidad de hijos × 6,25`); se otorga COMPLETA en cada quincena,
+ *   sin prorrateo (ej.: 2 hijos → Bs. 12,50, no 6,25).
  * - Monto a Otorgar: total de asignaciones de la quincena
- *   (Quincena + primas quincenales; nunca el sueldo base mensual completo).
- * - Pago Mensual: equivalente mensual exacto
- *   (Sueldo Base + primas mensuales completas ≡ Monto a Otorgar × 2).
- * - Deducciones: S.S.O. y P.I.E. fijos por cargo; F.A.O.V. 1% y T.S.S. 3%
- *   del Pago Mensual (ej.: pago 351,48 → F.A.O.V. 3,5148 → 3,51 ·
- *   T.S.S. 10,5444 → 10,54).
+ *   (Quincena + primas; nunca el sueldo base mensual completo).
+ * - Pago Mensual: espejo mensual de la quincena (`Monto a Otorgar × 2`).
+ *   La Prima por Hijo, que se paga completa en cada quincena, se refleja
+ *   duplicada en este equivalente mensual. Es la base de los
+ *   porcentajes de ley (F.A.O.V. y T.S.S.).
+ * - Deducciones: S.S.O. y P.I.E. fijos por cargo; F.A.O.V. 1% del
+ *   Pago Mensual completo; T.S.S. 3% del Pago Mensual SIN la prima de
+ *   profesionalización (ej.: pago 464,93 con prof 87,00 → T.S.S.
+ *   3% × 377,93 = 11,34).
  * - Monto a Pagar: neto de la quincena (Monto a Otorgar − Total Ded.).
  *
  * Precisión decimal (planilla impresa): ningún concepto se redondea de forma
@@ -170,7 +198,7 @@ export function calcularNomina(
   quincena: Quincena,
   fechaReferencia: Date = new Date(),
 ): CalculoNomina[] {
-  return lista.map((empleado) => {
+  return lista.filter((empleado) => !excluidoDeNomina(empleado)).map((empleado) => {
     const cargo = cargoOficial(empleado.cargo);
     // El sueldo real del backend (`empleados.sueldo_base`) tiene prioridad;
     // la escala oficial del catálogo solo se usa como respaldo.
@@ -181,8 +209,16 @@ export function calcularNomina(
         empleado.gradoAcademico as GradoAcademico
       ] ?? 0;
     const aniosServicio = aniosCumplidos(empleado.fechaIngreso, fechaReferencia);
+    // Antigüedad total reconocida = años en la alcaldía + años reconocidos
+    // en otras instituciones (confirmado por el ingeniero). Se suman ANTES
+    // del porcentaje y del tope del 30%.
+    const aniosOtrasInstituciones = Math.max(
+      0,
+      Math.floor(Number(empleado.antiguedadOtras) || 0),
+    );
+    const aniosTotales = aniosServicio + aniosOtrasInstituciones;
     const porcentajeAntiguedad = Math.min(
-      aniosServicio * PORCENTAJE_ANTIGUEDAD_POR_ANIO,
+      aniosTotales * PORCENTAJE_ANTIGUEDAD_POR_ANIO,
       PORCENTAJE_ANTIGUEDAD_MAXIMO,
     );
     const cantidadHijos = empleado.cargaFamiliar.filter(esHijo).length;
@@ -195,13 +231,17 @@ export function calcularNomina(
       sueldoBaseExacto * porcentajeProfesionalizacion;
     const primaAntiguedadMensualExacta =
       sueldoBaseExacto * porcentajeAntiguedad;
-    const primaPorHijoMensualExacta = cantidadHijos * PRIMA_POR_HIJO;
 
-    // Prorrateo quincenal institucional: cada prima se asigna por su mitad.
+    // Prorrateo quincenal institucional de las primas salariales:
+    // Profesionalización y Antigüedad se asignan por su mitad.
     const primaProfesionalizacionExacta =
       primaProfesionalizacionMensualExacta / 2;
     const primaAntiguedadExacta = primaAntiguedadMensualExacta / 2;
-    const primaPorHijoExacta = primaPorHijoMensualExacta / 2;
+
+    // Prima por Hijo: beneficio FIJO por hijo registrado
+    // (cantidad × 6,25). Se otorga COMPLETA en cada quincena,
+    // sin prorrateo (2 hijos → 12,50).
+    const primaPorHijoExacta = cantidadHijos * PRIMA_POR_HIJO;
 
     // ── Totales exactos ──────────────────────────────────────────────────
     // Monto a Otorgar: suma exacta de las asignaciones de la quincena.
@@ -211,21 +251,30 @@ export function calcularNomina(
       primaAntiguedadExacta +
       primaPorHijoExacta;
 
-    // Pago Mensual: equivalente mensual exacto (Sueldo Base + primas
-    // mensuales completas; idéntico a Monto a Otorgar × 2 sin redondeos
-    // intermedios que alteren la suma).
-    const pagoMensualExacto =
-      sueldoBaseExacto +
-      primaProfesionalizacionMensualExacta +
-      primaAntiguedadMensualExacta +
-      primaPorHijoMensualExacta;
+    // Pago Mensual: espejo mensual de la quincena (Monto a Otorgar × 2).
+    // Es la base de F.A.O.V. (1%) y T.S.S. (3%). Para empleados sin
+    // hijos coincide exactamente con Sueldo + primas mensuales, por lo
+    // que sus recibos no cambian; con hijos, la prima completa que se
+    // paga en cada quincena se refleja duplicada aquí, como en la
+    // nómina real (ej.: otorgar 78,15 → pago mensual 156,30).
+    const pagoMensualExacto = montoOtorgarExacto * 2;
 
-    // Deducciones exactas: S.S.O./P.I.E. fijos por cargo y porcentajes de
-    // ley sobre el Pago Mensual (planilla impresa), no sobre el sueldo base.
-    const ssoExacto = cargo?.sso ?? 0;
-    const pjeExacto = cargo?.pje ?? 0;
+    // Deducciones exactas: S.S.O./P.I.E. fijos por cargo y porcentajes
+    // de ley (planilla impresa). La T.S.S. se calcula sobre el Pago
+    // Mensual SIN la prima de profesionalización (regla confirmada con
+    // las planillas reales de casos con prima: Julio y Delia); para
+    // empleados sin prima ambas bases coinciden.
+    const sinEscalaFija = !cargo || cargo.pendiente === true;
+    const ssoExacto = sinEscalaFija
+      ? sueldoBaseExacto * PORCENTAJES_SIN_ESCALA.sso
+      : cargo.sso;
+    const pjeExacto = sinEscalaFija
+      ? sueldoBaseExacto * PORCENTAJES_SIN_ESCALA.pje
+      : cargo.pje;
     const faovExacto = pagoMensualExacto * PORCENTAJES_DEDUCCION.faov;
-    const tssExacto = pagoMensualExacto * PORCENTAJES_DEDUCCION.tss;
+    const tssExacto =
+      (pagoMensualExacto - primaProfesionalizacionMensualExacta) *
+      PORCENTAJES_DEDUCCION.tss;
     const totalDedExacto = ssoExacto + pjeExacto + faovExacto + tssExacto;
 
     // Neto exacto de la quincena.
@@ -270,7 +319,7 @@ export function calcularNomina(
       },
       {
         codigo: "HIJ-040",
-        descripcion: "Prima por hijo (quincenal)",
+        descripcion: "Prima por hijo (completa por cada hijo registrado)",
         tipo: "asignacion",
         monto: primaPorHijo,
       },
@@ -284,7 +333,7 @@ export function calcularNomina(
       },
       {
         codigo: "TSS-080",
-        descripcion: `T.S.S. (${Math.round(PORCENTAJES_DEDUCCION.tss * 100)}% del pago mensual)`,
+        descripcion: `T.S.S. (${Math.round(PORCENTAJES_DEDUCCION.tss * 100)}% del pago mensual sin profesionalización)`,
         tipo: "deduccion",
         monto: tss,
       },
@@ -321,6 +370,21 @@ export function calcularNomina(
 
 export function periodoLabel(mes: string, anio: number, quincena: Quincena): string {
   return `${mes} ${anio} · ${quincena}ª quincena`;
+}
+
+/**
+ * Número de recibo legible para pantalla, PDF y correo: RP-AAAAMM-Q-cédula.
+ * Se arma con el período y la cédula, nunca con el UUID interno de la BD.
+ */
+export function numeroRecibo(cedula: string | null | undefined, periodo: string): string {
+  const coincidencia = /^(\S+) (\d{4}) · ([12])ª quincena$/.exec(periodo);
+  const mes = coincidencia
+    ? String(meses.indexOf(coincidencia[1] as (typeof meses)[number]) + 1).padStart(2, "0")
+    : "00";
+  const anio = coincidencia ? coincidencia[2] : "0000";
+  const quincena = coincidencia ? coincidencia[3] : "0";
+  const documento = String(cedula ?? "").replace(/\D/g, "") || "SIN-CEDULA";
+  return `RP-${anio}${mes}-${quincena}Q-${documento}`;
 }
 
 export function fechaCorte(anio: number, mes: string, quincena: Quincena): string {

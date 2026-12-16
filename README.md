@@ -12,7 +12,7 @@ Sistema web para administrar el personal, la nómina quincenal, las vacaciones y
 |---|---|
 | **Autenticación y sesión** | Login con JWT (8 h), redirección de rutas protegidas, usuario real en la barra superior y logout. |
 | **Dashboard** | Resumen ejecutivo con datos reales (empleados, periodos, vacaciones, bonos, liquidaciones) y tarjeta de la **tasa BCV** consultada en vivo. |
-| **Personal** | Directorio de empleados con filtros (oficina y tipo de vinculación en el servidor; edad, hijos y tallas en el cliente), alta/edición con asistente de 4 pasos, ficha completa y baja lógica (`estatus = Retirado`). |
+| **Personal** | Directorio de empleados con filtros (oficina y tipo de vinculación en el servidor; edad e hijos en el cliente), alta/edición con asistente de 3 pasos, ficha completa e imprimible en carta vertical, y baja lógica (`estatus = Retirado`). |
 | **Nómina y Pagos** | Planilla institucional quincenal (18 columnas), proceso que persiste el periodo y los pagos por empleado, planilla imprimible y **recibo individual por correo**. |
 | **Vacaciones** | Dos pestañas: Control de Disfrute y Bono Vacacional (15 días × sueldo diario), con cambio de estatus en línea. |
 | **Liquidaciones** | Calculadora de finiquito (prestaciones, vacaciones/bono/utilidades fraccionadas, anticipos) más tres historiales: finiquitos, abonos trimestrales de prestaciones y pagos de utilidades. |
@@ -75,7 +75,7 @@ sistema-nomina-guasimos/
         │   ├── env.js                 # Variables de entorno (incluye bloque smtp)
         │   ├── database.js            # Pool de PostgreSQL
         │   └── domain.js              # ★ Reglas de dominio: P.I.E., prima por hijo,
-        │                              #   prorrateo quincenal, F.A.O.V. 1% y T.S.S. 3%
+        │                              #   prorrateo quincenal, F.A.O.V. 1% (pago mensual) y T.S.S. 3% (sin prof.)
         ├── middlewares/
         │   ├── authenticateToken.js   # Verifica el JWT de cada petición
         │   ├── validate.js            # Valida body y parámetros (UUID/enteros)
@@ -106,7 +106,7 @@ sistema-nomina-guasimos/
 
 ### Empleados (registro, edición y ficha)
 
-- El **asistente** tiene 4 pasos (Personales → Laborales/Bancarios → Carga Familiar → Tallas/Salud) con **validación por paso**: no deja avanzar (ni con "Siguiente" ni clicando pestañas) si faltan campos obligatorios, marcando en rojo los pendientes.
+- El **asistente** tiene 3 pasos (Personales → Laborales/Bancarios → Carga Familiar) con **validación por paso**: no deja avanzar (ni con "Siguiente" ni clicando pestañas) si faltan campos obligatorios, marcando en rojo los pendientes. Al elegir el cargo **no se autocompleta el sueldo base** (lo ingresa manualmente el usuario).
 - La **cédula es opcional**: si se deja vacía no bloquea nada; el formato (solo dígitos) solo se valida si se escribe, y las vistas muestran "—" cuando no hay cédula.
 - El **"Tipo de vinculación"** es un único selector conectado al catálogo `tipos_nomina` (Fijo, Contratado, Obrero, Comisión de servicio) vía `tipo_nomina_id`; el backend deriva `tipo_vinculacion` automáticamente desde ese catálogo.
 - La ficha incluye lugar de nacimiento, estado civil, tipo de cuenta (Ahorro/Corriente) y tipo de sangre — todos persistidos en la base de datos.
@@ -119,10 +119,10 @@ sistema-nomina-guasimos/
 | Quincena | `Sueldo Base / 2` |
 | Prima de Profesionalización | Por grado académico: Bachiller/No registra 0% · T.S.U. 20% · Profesional 25% · Especialista 30% · Maestría 35% · Doctorado 40% — **prorrateada a la mitad en la quincena** |
 | Prima de Antigüedad | 1% por año cumplido (máx. 30%) — prorrateada a la mitad (ej.: 348 × 1% = 3,48 → 1,74 quincenal) |
-| Prima por Hijo | 6,25 Bs. por hijo (mensual) — prorrateada a la mitad |
-| **Monto a Otorgar** | Quincena + primas quincenales (nunca el sueldo mensual completo) |
-| **Pago Mensual** | Sueldo base + primas mensuales completas (equivalente a Monto a Otorgar × 2) |
-| Deducciones | S.S.O. y P.I.E. fijos por cargo (escala en `lib/cargos.ts`) · **F.A.O.V. 1% y T.S.S. 3% del Pago Mensual** |
+| Prima por Hijo | 6,25 Bs. por hijo registrado — se otorga **completa** en cada quincena (2 hijos → Bs. 12,50) |
+| **Monto a Otorgar** | Quincena + Profesionalización/Antigüedad quincenales + Prima por Hijo completa (nunca el sueldo mensual completo) |
+| **Pago Mensual** | Monto a Otorgar × 2 (espejo mensual de la quincena; base de F.A.O.V./T.S.S.) |
+| Deducciones | S.S.O. y P.I.E. fijos por cargo (escala en `lib/cargos.ts`) · **F.A.O.V. 1% del Pago Mensual completo** · **T.S.S. 3% del Pago Mensual sin profesionalización** |
 | **Monto a Pagar** | Monto a Otorgar − Total Deducciones |
 
 - **Precisión decimal**: ningún concepto se redondea por separado; los valores exactos se mantienen en cadena y cada total se cierra a 2 decimales una sola vez (coincide con la planilla impresa).

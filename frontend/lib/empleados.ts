@@ -114,23 +114,12 @@ export interface Empleado {
   numeroCuenta: string;
   // Carga familiar (se persiste en `hijos_detalle` como JSON)
   cargaFamiliar: Familiar[];
-  // Tallas y salud
-  tallas: { camisa: string; pantalon: string; calzado: string };
-  salud: {
-    tipoSangre?: string;
-    alergias?: string;
-    enfermedades?: string;
-    discapacidad?: string;
-    observaciones?: string;
-    /** Condición médica real del backend. */
-    tieneEnfermedad?: boolean;
-    detalle?: string;
-    notas?: string;
-  };
   // Identificadores reales del backend (UUID)
   oficinaId?: string | null;
   cargoId?: string | null;
   tipoNominaId?: string | null;
+  /** Años de servicio reconocidos en otras instituciones (suman a la antigüedad). */
+  antiguedadOtras?: number;
   tieneHijos?: boolean;
   hijosMenores?: number;
   /** `created_at` del registro (ISO), para novedades del dashboard. */
@@ -193,6 +182,74 @@ export function calcularEdad(
   return edad >= 0 && edad < 120 ? edad : null;
 }
 
+/** Desglose exacto de tiempo de servicio en la Alcaldía. */
+export interface TiempoServicio {
+  anios: number;
+  meses: number;
+  dias: number;
+}
+
+/** Interpreta DD/MM/AAAA o AAAA-MM-DD sin pasar por zonas horarias. */
+function fechaComoPartes(fecha: string): { y: number; m: number; d: number } | null {
+  const texto = fecha?.trim() ?? "";
+  const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(texto);
+  if (dmy) return { y: Number(dmy[3]), m: Number(dmy[2]), d: Number(dmy[1]) };
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(texto);
+  if (iso) return { y: Number(iso[1]), m: Number(iso[2]), d: Number(iso[3]) };
+  return null;
+}
+
+/**
+ * Tiempo exacto desde la fecha de ingreso hasta la referencia, en años,
+ * meses y días (con préstamo de meses y días). Devuelve null si la fecha
+ * no es válida o es posterior a la referencia.
+ */
+export function tiempoServicio(
+  fechaIngreso: string,
+  referencia: Date = new Date(),
+): TiempoServicio | null {
+  const ingreso = fechaComoPartes(fechaIngreso);
+  if (!ingreso) return null;
+
+  const hoyY = referencia.getFullYear();
+  const hoyM = referencia.getMonth() + 1;
+  const hoyD = referencia.getDate();
+
+  const ingresoNum = ingreso.y * 10000 + ingreso.m * 100 + ingreso.d;
+  const hoyNum = hoyY * 10000 + hoyM * 100 + hoyD;
+  if (ingresoNum > hoyNum) return null;
+
+  let anios = hoyY - ingreso.y;
+  let meses = hoyM - ingreso.m;
+  let dias = hoyD - ingreso.d;
+  if (dias < 0) {
+    meses -= 1;
+    // Días del mes anterior a la referencia (día 0 del mes actual).
+    dias += new Date(hoyY, hoyM - 1, 0).getDate();
+  }
+  if (meses < 0) {
+    anios -= 1;
+    meses += 12;
+  }
+  return { anios, meses, dias };
+}
+
+function plural(n: number, singular: string, varios: string): string {
+  return `${n} ${n === 1 ? singular : varios}`;
+}
+
+/** "8 años, 6 meses y 12 días" — o "—" si no hay fecha válida. */
+export function formatoTiempoServicio(tiempo: TiempoServicio | null): string {
+  if (!tiempo) return "—";
+  return `${plural(tiempo.anios, "año", "años")}, ${plural(tiempo.meses, "mes", "meses")} y ${plural(tiempo.dias, "día", "días")}`;
+}
+
+/** Años reconocidos en otras instituciones: "3 años" o "No registra" si es 0. */
+export function formatoAniosOtras(anios: number | undefined): string {
+  const n = Math.max(0, Math.floor(Number(anios) || 0));
+  return n > 0 ? plural(n, "año", "años") : "No registra";
+}
+
 /** Reconoce Hijo, Hija y la variante del formulario Hijo(a). */
 export function esHijo(familiar: Familiar): boolean {
   return normalizarTexto(familiar.parentesco).startsWith("hij");
@@ -209,23 +266,6 @@ export function edadesHijos(
   return hijosDelEmpleado(empleado)
     .map((familiar) => calcularEdad(familiar.fechaNacimiento, fechaReferencia))
     .filter((edad): edad is number => edad !== null);
-}
-
-const ORDEN_CAMISAS = ["XS", "S", "M", "L", "XL", "XXL"];
-
-export function ordenarTallasCamisa(valores: string[]): string[] {
-  return [...new Set(valores)].sort((a, b) => {
-    const ia = ORDEN_CAMISAS.indexOf(a);
-    const ib = ORDEN_CAMISAS.indexOf(b);
-    if (ia === -1 && ib === -1) return a.localeCompare(b);
-    if (ia === -1) return 1;
-    if (ib === -1) return -1;
-    return ia - ib;
-  });
-}
-
-export function ordenarTallasNumericas(valores: string[]): string[] {
-  return [...new Set(valores)].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
 }
 
 export const empleados: Empleado[] = [
@@ -255,8 +295,6 @@ export const empleados: Empleado[] = [
       { nombre: "Sofía Alejandra Ruiz Rojas", parentesco: "Hija", cedula: "32.114.908", fechaNacimiento: "14/05/2013" },
       { nombre: "Jorge Enrique Ruiz Rojas", parentesco: "Hijo", cedula: "34.775.120", fechaNacimiento: "03/11/2016" },
     ],
-    tallas: { camisa: "M", pantalon: "10", calzado: "37" },
-    salud: { tipoSangre: "O+", alergias: "Penicilina", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Control médico anual al día" },
   },
   {
     id: "EMP-002",
@@ -281,8 +319,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta de Ahorro",
     numeroCuenta: "0134-0921-45-4471023890",
     cargaFamiliar: [],
-    tallas: { camisa: "L", pantalon: "32", calzado: "41" },
-    salud: { tipoSangre: "A+", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Examen de ingreso aprobado" },
   },
   {
     id: "EMP-003",
@@ -309,8 +345,6 @@ export const empleados: Empleado[] = [
     cargaFamiliar: [
       { nombre: "Andrea Nicole López Martínez", parentesco: "Hija", cedula: "30.882.451", fechaNacimiento: "27/08/2011" },
     ],
-    tallas: { camisa: "S", pantalon: "8", calzado: "36" },
-    salud: { tipoSangre: "B+", alergias: "Polen", enfermedades: "Hipertensión controlada", discapacidad: "No", observaciones: "Requiere descanso programado" },
   },
   {
     id: "EMP-004",
@@ -338,8 +372,6 @@ export const empleados: Empleado[] = [
       { nombre: "Valeria del Valle Márquez Gil", parentesco: "Hija", cedula: "35.009.118", fechaNacimiento: "19/01/2018" },
       { nombre: "Mateo Enrique Márquez Gil", parentesco: "Hijo", cedula: "37.442.006", fechaNacimiento: "11/06/2021" },
     ],
-    tallas: { camisa: "XL", pantalon: "36", calzado: "43" },
-    salud: { tipoSangre: "AB+", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Botas de seguridad talla 43" },
   },
   {
     id: "EMP-005",
@@ -364,8 +396,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta de Ahorro",
     numeroCuenta: "0102-0771-33-2281990456",
     cargaFamiliar: [],
-    tallas: { camisa: "M", pantalon: "12", calzado: "38" },
-    salud: { tipoSangre: "O-", alergias: "Látex", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Vacunación completa" },
   },
   {
     id: "EMP-006",
@@ -390,8 +420,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta de Ahorro",
     numeroCuenta: "0134-1188-90-3312047586",
     cargaFamiliar: [],
-    tallas: { camisa: "M", pantalon: "30", calzado: "40" },
-    salud: { tipoSangre: "A-", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Sin observaciones" },
   },
   {
     id: "EMP-007",
@@ -418,8 +446,6 @@ export const empleados: Empleado[] = [
     cargaFamiliar: [
       { nombre: "Diego Alejandro Ramos Chacón", parentesco: "Hijo", cedula: "33.190.774", fechaNacimiento: "08/03/2015" },
     ],
-    tallas: { camisa: "S", pantalon: "9", calzado: "37" },
-    salud: { tipoSangre: "B-", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Sin observaciones" },
   },
   {
     id: "EMP-008",
@@ -444,8 +470,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta de Ahorro",
     numeroCuenta: "0191-0660-82-4430918274",
     cargaFamiliar: [],
-    tallas: { camisa: "L", pantalon: "34", calzado: "42" },
-    salud: { tipoSangre: "O+", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Retirado el 16/11/2026" },
   },
   {
     id: "EMP-009",
@@ -472,8 +496,6 @@ export const empleados: Empleado[] = [
     cargaFamiliar: [
       { nombre: "Kellys Yamilet Almendra Ruiz", parentesco: "Hija", cedula: "36.220.119", fechaNacimiento: "02/02/2020" },
     ],
-    tallas: { camisa: "L", pantalon: "33", calzado: "42" },
-    salud: { tipoSangre: "A+", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Usa equipos de protección" },
   },
   {
     id: "EMP-010",
@@ -498,8 +520,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta de Ahorro",
     numeroCuenta: "0134-0442-16-2077183950",
     cargaFamiliar: [],
-    tallas: { camisa: "M", pantalon: "12", calzado: "38" },
-    salud: { tipoSangre: "B+", alergias: "Ninguna", enfermedades: "Diabetes controlada", discapacidad: "No", observaciones: "Carnet de manipulación de alimentos vigente" },
   },
   {
     id: "EMP-011",
@@ -524,8 +544,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta de Ahorro",
     numeroCuenta: "0191-0277-54-1182937465",
     cargaFamiliar: [],
-    tallas: { camisa: "L", pantalon: "34", calzado: "41" },
-    salud: { tipoSangre: "O+", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Jubilado el 08/11/2026" },
   },
   {
     id: "EMP-012",
@@ -550,8 +568,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta Corriente",
     numeroCuenta: "0108-0677-21-5564019283",
     cargaFamiliar: [],
-    tallas: { camisa: "S", pantalon: "8", calzado: "37" },
-    salud: { tipoSangre: "AB-", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Especialidad en medicina general" },
   },
   {
     id: "EMP-013",
@@ -576,8 +592,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta Corriente",
     numeroCuenta: "0102-0001-01-0001002001",
     cargaFamiliar: [],
-    tallas: { camisa: "M", pantalon: "10", calzado: "38" },
-    salud: { tipoSangre: "O+", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Sin observaciones" },
   },
   {
     id: "EMP-014",
@@ -602,8 +616,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta Corriente",
     numeroCuenta: "0108-0002-02-0002003002",
     cargaFamiliar: [],
-    tallas: { camisa: "L", pantalon: "34", calzado: "42" },
-    salud: { tipoSangre: "A+", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Sin observaciones" },
   },
   {
     id: "EMP-015",
@@ -628,8 +640,6 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta de Ahorro",
     numeroCuenta: "0134-0003-03-0003004003",
     cargaFamiliar: [],
-    tallas: { camisa: "S", pantalon: "8", calzado: "37" },
-    salud: { tipoSangre: "B+", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Sin observaciones" },
   },
   {
     id: "EMP-016",
@@ -654,20 +664,18 @@ export const empleados: Empleado[] = [
     tipoCuenta: "Cuenta Corriente",
     numeroCuenta: "0191-0004-04-0004005004",
     cargaFamiliar: [],
-    tallas: { camisa: "M", pantalon: "32", calzado: "41" },
-    salud: { tipoSangre: "O-", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Sin observaciones" },
   },
   {
     id: "EMP-017",
     cedula: "28.660.115",
     nombres: "Yolanda del Pilar",
     apellidos: "Ferreira Núñez",
-    cargo: "Secretaria",
+    cargo: "Secretario",
     departamento: "Despacho",
     tipoNomina: "Fijo",
     gradoAcademico: "T.S.U.",
     fechaIngreso: "07/03/2021",
-    sueldoBase: sueldoDe("Secretaria"),
+    sueldoBase: sueldoDe("Secretario"),
     estado: "Activo",
     fechaNacimiento: "04/12/1991",
     lugarNacimiento: "Guásimos, Bolívar",
@@ -682,7 +690,5 @@ export const empleados: Empleado[] = [
     cargaFamiliar: [
       { nombre: "Mariana Isabel Ferreira Núñez", parentesco: "Hija", cedula: "38.900.112", fechaNacimiento: "12/09/2019" },
     ],
-    tallas: { camisa: "S", pantalon: "8", calzado: "37" },
-    salud: { tipoSangre: "AB+", alergias: "Ninguna", enfermedades: "Ninguna", discapacidad: "No", observaciones: "Sin observaciones" },
   },
 ];

@@ -22,8 +22,9 @@ interface TopbarProps {
 }
 
 const ETIQUETAS_ROL: Record<string, string> = {
-  admin: "Administrador",
-  administrador: "Administrador",
+  admin: "Superadministrador",
+  superadmin: "Superadministrador",
+  nomina: "Nómina",
   rrhh: "Recursos Humanos",
   "recursos-humanos": "Recursos Humanos",
   "recursos_humanos": "Recursos Humanos",
