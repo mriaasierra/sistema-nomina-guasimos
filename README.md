@@ -22,7 +22,7 @@ Sistema web para administrar el personal, la nómina quincenal, las vacaciones y
 | Capa | Tecnología |
 |---|---|
 | **Frontend** | Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 3 · lucide-react |
-| **Backend** | Node.js 18+ · Express 4 · JWT (`jsonwebtoken`) + `bcryptjs` · `helmet` · `cors` · `morgan` · `nodemailer` (SMTP) · desplegable en Vercel serverless (`api/index.js`) |
+| **Backend** | Node.js 18+ · Express 4 · JWT (`jsonwebtoken`) + `bcryptjs` · `helmet` · `cors` · `morgan` · `nodemailer` (SMTP) · se despliega como servicio web en Render (`npm start` → `src/server.js`) |
 | **Base de datos** | PostgreSQL 17 con extensión `pgcrypto` (UUID) — 15 tablas |
 | **Cliente HTTP** | `frontend/lib/api.ts`: inyecta `Authorization: Bearer`, desenvuelve `{ ok, data, meta }` y ante `401` limpia la sesión y redirige a `/login` |
 
@@ -33,11 +33,10 @@ Sistema web para administrar el personal, la nómina quincenal, las vacaciones y
 ```text
 sistema-nomina-guasimos/
 ├── README.md
-├── package.json                    # Raíz del despliegue: dependencias para la función de Vercel
-├── vercel.json                     # Rewrites: /api/(.*), /api, /health y /health/db → /api/index.js
-├── api/index.js                    # ★ Entrada serverless de Vercel: exporta el app Express del backend
+├── package.json                    # Scripts de conveniencia (dev/db:init contra backend/)
 │
-├── frontend/                          # Aplicación Next.js (puerto 3000)
+├── frontend/                          # Aplicación Next.js (puerto 3000) → se despliega en Vercel
+│   │                                  #   Vercel: Root Directory = frontend/, framework Next.js
 │   ├── middleware.ts                  # Protege las rutas del panel vía cookie marcadora de sesión
 │   ├── app/
 │   │   ├── login/page.tsx             # Formato de inicio de sesión
