@@ -1,5 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { CLAVE_COOKIE_SESION } from "./lib/config";
+
+/**
+ * Marca de sesión legible por el middleware.
+ *
+ * Debe mantenerse sincronizada con `CLAVE_COOKIE_SESION` de
+ * `lib/config.ts` (valor "guasimos_sesion").
+ *
+ * IMPORTANTE: este archivo NO importa nada más. El middleware se
+ * empaqueta por separado para el runtime Edge de Vercel; los imports
+ * relativos a módulos locales (p. ej. "./lib/config") rompen la
+ * resolución del bundle en producción ("Failed to load the ES module:
+ * /var/task/frontend/middleware.js"). El bundle queda autocontenido.
+ */
+const CLAVE_COOKIE_SESION = "guasimos_sesion";
 
 /**
  * Protección de navegación del panel.
