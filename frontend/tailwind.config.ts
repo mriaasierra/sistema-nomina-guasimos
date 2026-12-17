@@ -9,6 +9,13 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      screens: {
+        // Breakpoints de ALTURA de ventana (no de ancho): el login y otros
+        // documentos centrados se compactan solos en laptops 1366×768 o
+        // ventanas con barras del navegador visibles, sin scroll vertical.
+        short: { raw: "(max-height: 820px)" },
+        "short-xs": { raw: "(max-height: 640px)" },
+      },
       colors: {
         // Azul Rey institucional: navegación, cabeceras y superficies primarias.
         royal: {

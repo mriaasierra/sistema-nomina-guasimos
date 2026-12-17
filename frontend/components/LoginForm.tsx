@@ -71,25 +71,28 @@ export default function LoginForm() {
   };
 
   const claseBaseCampo =
-    "w-full rounded-xl border bg-surface py-3 pl-11 pr-4 text-ink outline-none transition placeholder:text-muted/70 focus:ring-2 focus:ring-gold/10";
+    "w-full rounded-xl border bg-surface py-3 pl-11 pr-4 text-ink outline-none transition placeholder:text-muted/70 focus:ring-2 focus:ring-gold/10 short:py-2.5";
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-6">
-      <section className="card w-full max-w-[440px] border-t-2 border-t-gold/70 p-7 sm:p-9" aria-labelledby="titulo-login">
-        <div className="mb-7 flex flex-col items-center text-center">
+    <main className="flex min-h-dvh items-center justify-center px-4 py-8 short:py-4 sm:px-6">
+      <section
+        className="card w-full max-w-[440px] border-t-2 border-t-gold/70 p-7 short:p-6 short-xs:p-4 sm:p-9"
+        aria-labelledby="titulo-login"
+      >
+        <div className="mb-7 flex flex-col items-center text-center short:mb-4 short-xs:mb-3">
           <LogoOficial
             width={200}
             height={113}
             conFondo
-            className="mb-5 rounded-2xl"
+            className="mb-5 rounded-2xl short:[&_img]:h-[72px] short:[&_img]:w-[128px] short:mb-3 short-xs:[&_img]:h-[60px] short-xs:[&_img]:w-[106px]"
           />
           <h1
             id="titulo-login"
-            className="text-2xl font-semibold tracking-tight text-ink sm:text-[28px]"
+            className="text-2xl font-semibold tracking-tight text-ink sm:text-[28px] short:text-xl short-xs:text-lg"
           >
             Dirección de Recursos Humanos
           </h1>
-          <p className="mt-2 max-w-[340px] text-sm leading-relaxed text-muted">
+          <p className="mt-2 max-w-[340px] text-sm leading-relaxed text-muted short:mt-1 short:text-xs short:leading-snug short-xs:hidden">
             Ingrese sus credenciales para acceder al sistema de gestión de nómina y
             liquidaciones.
           </p>
@@ -98,18 +101,18 @@ export default function LoginForm() {
         {errorGeneral && (
           <div
             role="alert"
-            className="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-300/70 bg-rose-50 px-3.5 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
+            className="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-300/70 bg-rose-50 px-3.5 py-3 text-sm text-rose-700 short:mb-4 short:py-2 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{errorGeneral}</span>
           </div>
         )}
 
-        <form onSubmit={manejarEnvio} noValidate className="space-y-5">
+        <form onSubmit={manejarEnvio} noValidate className="space-y-5 short:space-y-4">
           <div>
             <label
               htmlFor="identificador"
-              className="mb-2 block text-sm font-medium text-ink"
+              className="mb-2 block text-sm font-medium text-ink short:mb-1.5"
             >
               Usuario o correo electrónico
             </label>
@@ -154,7 +157,7 @@ export default function LoginForm() {
           <div>
             <label
               htmlFor="contrasena"
-              className="mb-2 block text-sm font-medium text-ink"
+              className="mb-2 block text-sm font-medium text-ink short:mb-1.5"
             >
               Contraseña
             </label>
@@ -208,7 +211,7 @@ export default function LoginForm() {
           <button
             type="submit"
             disabled={enviando}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-navy-950 shadow-gold transition hover:bg-gold-light focus:outline-none focus:ring-2 focus:ring-gold/50 focus:ring-offset-2 focus:ring-offset-card disabled:cursor-not-allowed disabled:opacity-70"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-navy-950 shadow-gold transition short:py-2.5 hover:bg-gold-light focus:outline-none focus:ring-2 focus:ring-gold/50 focus:ring-offset-2 focus:ring-offset-card disabled:cursor-not-allowed disabled:opacity-70"
           >
             {enviando ? (
               <>
@@ -221,7 +224,7 @@ export default function LoginForm() {
           </button>
         </form>
 
-        <div className="mt-7 flex items-start justify-center gap-2 border-t border-line pt-5 text-center text-xs leading-relaxed text-muted">
+        <div className="mt-7 flex items-start justify-center gap-2 border-t border-line pt-5 text-center text-xs leading-relaxed text-muted short:mt-4 short:pt-3 short-xs:mt-3 short-xs:pt-2">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold/70 dark:text-gold-light" aria-hidden="true" />
           <p>Acceso exclusivo para personal autorizado de Recursos Humanos.</p>
         </div>
