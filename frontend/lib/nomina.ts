@@ -10,8 +10,10 @@
  */
 
 import {
+  cargosOficiales,
   cargoOficial,
   PORCENTAJES_PROFESIONALIZACION,
+  type CargoOficial,
   type GradoAcademico,
 } from "./cargos";
 import {
@@ -126,6 +128,59 @@ export const PORCENTAJES_SIN_ESCALA = {
   sso: 0.02,
   pje: 0.005,
 } as const;
+
+/**
+ * [Ajuste 2026-12-18 · criterio de lookup de S.S.O./P.I.E.]
+ *
+ * Regla de la planilla oficial (caso Zulay A. Silva Peña, C.I. 14.872.096:
+ * cargo "Coordinador", sueldo 336,00 → S.S.O. 6,20 / P.I.E. 0,39, fila de
+ * la escala del sueldo, no la del nombre del cargo): los montos fijos de
+ * S.S.O./P.I.E. corresponden a la FILA DE ESCALA del sueldo real.
+ *
+ * Resolución en orden:
+ *   1. Fila del nombre de cargo, si su sueldo coincide con el real
+ *      (Director 376 y Auditoría 376 tienen S.S.O. distintos y se
+ *      resuelven correctamente por nombre+sueldo).
+ *   2. Si no coincide: fila por sueldo exacto, SOLO si todas las filas
+ *      con ese sueldo comparten los mismos S.S.O./P.I.E. (sin ambigüedad).
+ *   3. Respaldo conservador: fila del nombre de cargo (criterio original).
+ *
+ * Los cargos PENDIENTES y los que no existen en la escala NO pasan por
+ * aquí: conservan el 2% / 0,5% de `PORCENTAJES_SIN_ESCALA`.
+ *
+ * REVERSIBILIDAD: para volver al criterio anterior (solo nombre de cargo),
+ * eliminar esta función y usar de nuevo `cargo.sso` / `cargo.pje` directos
+ * en `calcularNomina`.
+ */
+function escalaDeducciones(
+  filaNombre: CargoOficial | undefined,
+  sueldoBase: number,
+): CargoOficial | undefined {
+  // Cargos pendientes o ausentes de la escala: comportamiento intacto.
+  if (!filaNombre || filaNombre.pendiente === true) return filaNombre;
+
+  // 1) El nombre coincide con el sueldo real: se usa tal cual.
+  if (filaNombre.sueldoBase === sueldoBase) return filaNombre;
+
+  // 2) Fila por sueldo exacto, solo si es unívoca (mismos S.S.O./P.I.E.
+  //    en todas las filas con ese sueldo). El 376 compartido entre
+  //    Director (6,94) y Auditoría (6,42) no pasa por aquí: es ambiguo.
+  //    La vista `readonly CargoOficial[]` expone el campo opcional
+  //    `pendiente` en todas las filas de la escala.
+  const filasSueldo = (cargosOficiales as readonly CargoOficial[]).filter(
+    (fila) => fila.pendiente !== true && fila.sueldoBase === sueldoBase,
+  );
+  if (filasSueldo.length > 0) {
+    const primera = filasSueldo[0];
+    const univoca = filasSueldo.every(
+      (fila) => fila.sso === primera.sso && fila.pje === primera.pje,
+    );
+    if (univoca) return primera;
+  }
+
+  // 3) Respaldo conservador: fila del nombre (criterio original).
+  return filaNombre;
+}
 
 /** Monto fijo entregado por cada hijo registrado en la carga familiar. */
 export const PRIMA_POR_HIJO = 6.25;
@@ -259,18 +314,22 @@ export function calcularNomina(
     // nómina real (ej.: otorgar 78,15 → pago mensual 156,30).
     const pagoMensualExacto = montoOtorgarExacto * 2;
 
-    // Deducciones exactas: S.S.O./P.I.E. fijos por cargo y porcentajes
-    // de ley (planilla impresa). La T.S.S. se calcula sobre el Pago
+    // Deducciones exactas: S.S.O./P.I.E. por fila de escala y porcentajes
+    // de ley (planilla impresa). Desde el ajuste 2026-12-18, la fila se
+    // resuelve con `escalaDeducciones`: primero por sueldo real (regla de
+    // la planilla oficial, caso Zulay 336 → 6,20/0,39) y el nombre del
+    // cargo queda como respaldo. La T.S.S. se calcula sobre el Pago
     // Mensual SIN la prima de profesionalización (regla confirmada con
     // las planillas reales de casos con prima: Julio y Delia); para
     // empleados sin prima ambas bases coinciden.
-    const sinEscalaFija = !cargo || cargo.pendiente === true;
+    const filaEscala = escalaDeducciones(cargo, sueldoBaseExacto);
+    const sinEscalaFija = !filaEscala || filaEscala.pendiente === true;
     const ssoExacto = sinEscalaFija
       ? sueldoBaseExacto * PORCENTAJES_SIN_ESCALA.sso
-      : cargo.sso;
+      : filaEscala.sso;
     const pjeExacto = sinEscalaFija
       ? sueldoBaseExacto * PORCENTAJES_SIN_ESCALA.pje
-      : cargo.pje;
+      : filaEscala.pje;
     const faovExacto = pagoMensualExacto * PORCENTAJES_DEDUCCION.faov;
     const tssExacto =
       (pagoMensualExacto - primaProfesionalizacionMensualExacta) *
