@@ -593,7 +593,9 @@ export default function PersonalPage() {
       </section>
 
       {/* Tabla */}
-      <section className="card mt-5 overflow-hidden">
+      {/* Sin overflow-hidden: el thead sticky de la tabla necesita que la
+          tarjeta no sea un contenedor de recorte (rompería el pegado). */}
+      <section className="card mt-5">
         <div className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-4">
           <div>
             <h2 className="text-sm font-semibold text-ink">Directorio de empleados</h2>
@@ -619,7 +621,7 @@ export default function PersonalPage() {
           </div>
         ) : filtrados.length > 0 ? (
           <>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto xl:overflow-visible">
             <table className="directorio-tabla w-full min-w-[820px] border-collapse">
               <thead>
                 <tr className="border-b border-line/80 bg-surface/40">

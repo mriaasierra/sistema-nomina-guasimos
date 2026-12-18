@@ -189,7 +189,7 @@ export default function DashboardPage() {
 
       {/* Movimientos + indicadores laterales */}
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <section className="card overflow-hidden xl:col-span-2">
+        <section className="card xl:col-span-2">
           <div className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-4">
             <div>
               <h2 className="text-sm font-semibold text-ink">Movimientos recientes</h2>
@@ -205,7 +205,7 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto xl:overflow-visible">
             {movimientos.length > 0 ? (
               <table className="w-full min-w-[720px] border-collapse">
                 <thead>

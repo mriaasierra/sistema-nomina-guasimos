@@ -452,7 +452,7 @@ export default function NominaPage() {
       </section>
 
       {/* Historial */}
-      <section className="card mt-4 overflow-hidden">
+      <section className="card mt-4">
         <div className="flex items-center justify-between gap-3 border-b border-line/80 px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold text-ink">Historial de planillas</h2>
@@ -464,7 +464,7 @@ export default function NominaPage() {
             {historial.length} de {totalHistorial} registros
           </span>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto xl:overflow-visible">
           {historial.length > 0 ? (
             <table className="w-full min-w-[720px] border-collapse">
               <thead>

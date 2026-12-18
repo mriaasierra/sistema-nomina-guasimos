@@ -44,13 +44,16 @@ export default function PlanillaNominaTable({
   mostrarTotales = true,
   onVerRecibo,
 }: PlanillaNominaTableProps) {
+  // Encabezado pegajoso: la planilla vive en su propio viewport de scroll
+  // (max-h + overflow), así que el thead se fija al tope de ese panel.
+  // Fondo sólido por variante para que las filas no se transparenten.
   const thCls =
-    "whitespace-normal border-b px-2 py-1.5 text-left text-[10px] font-bold uppercase leading-tight tracking-wide " +
+    "sticky top-0 z-20 whitespace-normal border-b px-2 py-1.5 text-left text-[10px] font-bold uppercase leading-tight tracking-wide shadow-sm " +
     (variant === "light"
       ? "border-slate-400 bg-slate-100 text-slate-800"
       : variant === "dark"
-        ? "border-slate-700 bg-slate-900/70 text-slate-300"
-        : "border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300");
+        ? "border-slate-700 bg-slate-800 text-slate-300"
+        : "border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300");
 
   const tdBase =
     "whitespace-nowrap border-b px-2 py-1.5 text-[13px] " +
@@ -105,7 +108,7 @@ export default function PlanillaNominaTable({
 
   return (
     <div
-      className={`planilla-print-wrapper overflow-x-auto rounded-xl border ${
+      className={`planilla-print-wrapper max-h-[70dvh] overflow-auto rounded-xl border ${
         variant === "light"
           ? "border-slate-300"
           : variant === "dark"

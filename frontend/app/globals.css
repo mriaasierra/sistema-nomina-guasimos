@@ -5,6 +5,9 @@
 /* Modo claro institucional (valores por defecto) */
 :root {
   color-scheme: light;
+  /* Altura real del Topbar (components/Topbar.tsx usa h-[72px]): los
+     encabezados sticky de las tablas se pegan justo debajo de él. */
+  --topbar-height: 72px;
   --surface: 248 250 252; /* slate-50 */
   --card: 255 255 255;
   --ink: 15 23 42; /* slate-900 */
@@ -79,6 +82,19 @@ body {
 
   .table-head {
     @apply whitespace-nowrap px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-widest2 text-muted;
+    /**
+     * Encabezado pegajoso: al hacer scroll vertical, la fila de títulos
+     * se fija debajo del Topbar (72px, ver --topbar-height). Solo activa
+     * cuando el scroll de la página llega a la tabla: los contenedores
+     * con scroll horizontal propio (overflow-x-auto) lo dejan inerte en
+     * pantallas angostas, por eso los wrappers pasan a overflow-visible
+     * en xl. Fondo sólido por tema para que las filas no se transparenten.
+     */
+    position: sticky;
+    top: var(--topbar-height, 72px);
+    z-index: 20;
+    background: rgb(var(--card));
+    box-shadow: 0 1px 0 rgb(var(--line)), 0 3px 8px -4px rgb(0 0 0 / 0.35);
   }
 
   .table-cell {
@@ -358,6 +374,7 @@ html.tema-transicion header {
      y celdas ajustadas para que quepa limpia y sin cortes. */
   .print-target .planilla-print-wrapper {
     overflow: visible !important;
+    max-height: none !important;
   }
 
   .print-target .planilla-table {
@@ -394,6 +411,16 @@ html.tema-transicion header {
 
   .no-print {
     display: none !important;
+  }
+
+  /* Los encabezados sticky son un recurso de pantalla: al imprimir se
+     vuelven estáticos (la planilla repite su thead con table-header-group,
+     que es la forma correcta de paginar; el sticky encima solo encimaría). */
+  .table-head {
+    position: static !important;
+    top: auto !important;
+    z-index: auto !important;
+    box-shadow: none !important;
   }
 
   /* Cuerpo del modal: sin scroll ni alturas fijas al imprimir. Con
