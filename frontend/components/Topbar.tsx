@@ -3,13 +3,11 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {
-  Bell,
   CalendarDays,
   ChevronRight,
   LoaderCircle,
   LogOut,
   Menu,
-  Search,
 } from "lucide-react";
 import FechaActual from "@/components/FechaActual";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -95,23 +93,6 @@ export default function Topbar({ onMenuClick }: TopbarProps) {
             <CalendarDays className="h-3.5 w-3.5 text-gold-light" />
             <FechaActual variante="extensa" />
           </div>
-
-          <button
-            type="button"
-            aria-label="Buscar"
-            className="rounded-lg border border-royal-600/50 bg-royal-900/30 p-2 text-blue-100 transition hover:border-gold/60 hover:text-gold-light"
-          >
-            <Search className="h-[17px] w-[17px]" />
-          </button>
-
-          <button
-            type="button"
-            aria-label="Notificaciones"
-            className="relative rounded-lg border border-royal-600/50 bg-royal-900/30 p-2 text-blue-100 transition hover:border-gold/60 hover:text-gold-light"
-          >
-            <Bell className="h-[17px] w-[17px]" />
-            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-gold ring-2 ring-royal-700" />
-          </button>
 
           <div className="mx-1 hidden h-8 w-px bg-royal-600/50 sm:block" />
 
