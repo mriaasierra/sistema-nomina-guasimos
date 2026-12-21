@@ -41,6 +41,14 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
   transition: background-color 200ms ease, color 200ms ease;
+  /**
+   * Guard contra scroll horizontal en pantallas angostas (360px). Se usa
+   * `clip` a propósito: NO crea un contenedor de scroll, por lo que los
+   * encabezados sticky (topbar y thead de tablas) siguen funcionando
+   * contra el scroll de la página. `hidden`/`auto` romperían el sticky.
+   * En impresión el bloque @media print ya fuerza overflow: visible.
+   */
+  overflow-x: clip;
 }
 
 ::selection {

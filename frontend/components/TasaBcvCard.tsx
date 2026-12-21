@@ -119,9 +119,9 @@ export default function TasaBcvCard() {
         </svg>
       </div>
 
-      <div className="relative flex items-center justify-between border-t border-gold/15 pt-3 text-xs text-muted">
-        <span className="flex items-center gap-1.5">
-          <Landmark className="h-3 w-3 text-gold/70" /> Banco Central de Venezuela
+      <div className="relative flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-gold/15 pt-3 text-xs text-muted">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Landmark className="h-3 w-3 shrink-0 text-gold/70" /> Banco Central de Venezuela
         </span>
         <FechaActual variante="extensa" />
       </div>

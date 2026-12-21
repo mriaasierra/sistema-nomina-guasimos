@@ -26,7 +26,7 @@ export type RolSistema = "admin" | "nomina";
 export const navItems: NavItem[] = [
   {
     href: "/",
-    label: "Dashboard",
+    label: "Panel principal",
     sublabel: "Inicio",
     description: "Resumen ejecutivo",
     icon: LayoutDashboard,

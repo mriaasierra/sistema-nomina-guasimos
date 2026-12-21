@@ -423,7 +423,7 @@ export default function LiquidacionesPage() {
         </div>
 
         {calculo && empleado && (
-          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line/80 pt-5 sm:grid-cols-4">
+          <div className="mt-5 grid grid-cols-1 gap-3 border-t border-line/80 pt-5 sm:grid-cols-2 xl:grid-cols-4">
             {[
               ["Fecha de ingreso", empleado.fechaIngreso || "—"],
               ["Antigüedad", calculo.antiguedad.texto],
