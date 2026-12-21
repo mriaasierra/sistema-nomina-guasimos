@@ -89,20 +89,37 @@ body {
   }
 
   .table-head {
-    @apply whitespace-nowrap px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-widest2 text-muted;
+    @apply whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-widest2 text-muted sm:px-5 sm:py-3.5;
     /**
      * Encabezado pegajoso: al hacer scroll vertical, la fila de títulos
-     * se fija debajo del Topbar (72px, ver --topbar-height). Solo activa
-     * cuando el scroll de la página llega a la tabla: los contenedores
-     * con scroll horizontal propio (overflow-x-auto) lo dejan inerte en
-     * pantallas angostas, por eso los wrappers pasan a overflow-visible
-     * en xl. Fondo sólido por tema para que las filas no se transparenten.
+     * se fija debajo del Topbar. La altura del Topbar es h-[72px] en
+     * TODOS los breakpoints (Topbar.tsx), así que un solo offset sirve
+     * para móvil y escritorio: no se necesita top responsivo.
+     * Fondo sólido por tema para que las filas no se transparenten.
      */
     position: sticky;
     top: var(--topbar-height, 72px);
     z-index: 20;
     background: rgb(var(--card));
     box-shadow: 0 1px 0 rgb(var(--line)), 0 3px 8px -4px rgb(0 0 0 / 0.35);
+  }
+
+  /**
+   * Móvil/tablet (< 1280px): las tablas viven dentro de wrappers con
+   * scroll horizontal propio (overflow-x-auto), que son contenedores de
+   * scroll y dejan el sticky de página inerte. Se desactiva de forma
+   * explícita (y sin sombra) para evitar renderizados inconsistentes en
+   * navegadores móviles — el thead nunca queda a medio pegar ni parece
+   * encimarse con la primera fila: es una fila plana más de la tabla,
+   * y las columnas se leen haciendo scroll horizontal real del wrapper.
+   * En xl el wrapper deja de ser scroll container (xl:overflow-visible)
+   * y el sticky de página se activa con el offset del topbar (72px).
+   */
+  @media (max-width: 1279px) {
+    .table-head {
+      position: static;
+      box-shadow: none;
+    }
   }
 
   .table-cell {
@@ -115,7 +132,7 @@ body {
    * a las tablas con la clase `directorio-tabla`, no al resto de la app.
    */
   .directorio-tabla .table-head {
-    @apply px-3 py-2;
+    @apply px-2 py-2 sm:px-3;
   }
 
   .directorio-tabla .table-cell {
