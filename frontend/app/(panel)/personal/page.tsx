@@ -148,6 +148,13 @@ export default function PersonalPage() {
   // Página actual del directorio (10 registros por página).
   const [pagina, setPagina] = useState(1);
 
+  /**
+   * Vista del directorio por estado: "Activos" es la predeterminada (la
+   * planilla y los conteos de trabajo); "Retirados" se consulta a demanda
+   * desde la tarjeta del mismo nombre. El resto de filtros se combina.
+   */
+  const [vistaEstado, setVistaEstado] = useState<"Activos" | "Retirados">("Activos");
+
   // Filtros locales sin equivalente directo en el backend.
   const [avanzadosAbiertos, setAvanzadosAbiertos] = useState(false);
   const [edadMin, setEdadMin] = useState("");
@@ -172,7 +179,7 @@ export default function PersonalPage() {
   // Cambiar la búsqueda o cualquier filtro devuelve a la primera página.
   useEffect(() => {
     setPagina(1);
-  }, [busqueda, oficinaFiltro, tipoNominaFiltro, edadMin, edadMax, tieneHijos]);
+  }, [busqueda, vistaEstado, oficinaFiltro, tipoNominaFiltro, edadMin, edadMax, tieneHijos]);
 
   /**
    * Carga el directorio desde `/api/empleados`.
@@ -246,6 +253,10 @@ export default function PersonalPage() {
     const maxEdad = entero(edadMax);
 
     return lista.filter((emp) => {
+      // Pestaña de estado: activos por defecto; retirados solo a demanda.
+      if (vistaEstado === "Activos" && emp.estado !== "Activo") return false;
+      if (vistaEstado === "Retirados" && emp.estado !== "Retirado") return false;
+
       // Búsqueda local: incluye los campos que el `q` del backend no indexa
       // (cargo, oficina, nombres de familiares).
       const coincideTexto =
@@ -277,6 +288,7 @@ export default function PersonalPage() {
   }, [
     lista,
     busqueda,
+    vistaEstado,
     edadMin,
     edadMax,
     tieneHijos,
@@ -418,9 +430,23 @@ export default function PersonalPage() {
           hint="Directorio municipal"
           icon={UsersRound}
         />
-        <MiniStat label="Empleados activos" value={String(activos)} hint="En ejercicio del cargo" icon={UserCheck} />
+        <MiniStat
+          label="Empleados activos"
+          value={String(activos)}
+          hint="En ejercicio del cargo"
+          icon={UserCheck}
+          onClick={() => setVistaEstado("Activos")}
+          activa={vistaEstado === "Activos"}
+        />
         <MiniStat label="Obreros" value={String(obreros)} hint="Personal obrero" icon={UserRoundMinus} />
-        <MiniStat label="Retirados" value={String(retirados)} hint="Egresos registrados" icon={X} />
+        <MiniStat
+          label="Retirados"
+          value={String(retirados)}
+          hint="Egresos registrados"
+          icon={X}
+          onClick={() => setVistaEstado("Retirados")}
+          activa={vistaEstado === "Retirados"}
+        />
       </div>
 
       {aviso && (

@@ -163,11 +163,11 @@ export default function LiquidacionFiniquito({
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-slate-300 text-left text-sm uppercase tracking-wider text-slate-400">
-                    <th className="py-2 font-semibold">Código</th>
-                    <th className="py-2 font-semibold">Concepto</th>
-                    <th className="py-2 font-semibold">Base de cálculo</th>
-                    <th className="py-2 text-right font-semibold">Días</th>
-                    <th className="py-2 text-right font-semibold">Monto</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 py-2 font-semibold">Código</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 py-2 font-semibold">Concepto</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 py-2 font-semibold">Base de cálculo</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 py-2 text-right font-semibold">Días</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 py-2 text-right font-semibold">Monto</th>
                   </tr>
                 </thead>
                 <tbody>

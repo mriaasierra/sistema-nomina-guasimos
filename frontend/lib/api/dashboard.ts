@@ -39,7 +39,27 @@ export interface DatosDashboard {
   distribucion: DistribucionPersonal[];
   catalogos: Catalogos;
   empleados: Empleado[];
+  /**
+   * Próximos vencimientos reales (nada de fechas quemadas): cierres
+   * quincenales de nómina (día 15 y último día de mes) e inicios de
+   * vacaciones pendientes, ordenados cronológicamente desde hoy.
+   */
+  vencimientos: Vencimiento[];
 }
+
+/** Item de la tarjeta "Próximos vencimientos" del dashboard. */
+export interface Vencimiento {
+  dia: string;
+  mes: string;
+  titulo: string;
+  detalle: string;
+}
+
+/** Abreviaturas de mes para la insignia de la tarjeta (p. ej. "DIC"). */
+const MESES_CORTOS = [
+  "ENE", "FEB", "MAR", "ABR", "MAY", "JUN",
+  "JUL", "AGO", "SEP", "OCT", "NOV", "DIC",
+];
 
 const COLORES = [
   "bg-gold",
@@ -59,6 +79,46 @@ function porFechaDescendente(a: Movement, b: Movement): number {
 
 function fechaDeRegistro(valor?: string | null): string {
   return fechaLegible(valor) || "—";
+}
+
+/**
+ * Cierres quincenales de nómina desde hoy: la planilla corta el día 15
+ * (1ª quincena) y el último día del mes (2ª quincena). Son los únicos
+ * vencimientos que existen siempre, sin importar el rol de la sesión.
+ */
+function cierresNominaDesde(hoy: Date): Array<{ fecha: Date; quincena: 1 | 2 }> {
+  const diasDelMes = (anio: number, mes: number) =>
+    new Date(anio, mes + 1, 0).getDate();
+  const hoySinHora = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+
+  const candidatos: Array<{ fecha: Date; quincena: 1 | 2 }> = [];
+  for (let paso = 0; paso < 3; paso++) {
+    const anio = hoy.getFullYear();
+    const mes = hoy.getMonth() + paso;
+    candidatos.push({
+      fecha: new Date(anio, mes, 15),
+      quincena: 1,
+    });
+    candidatos.push({
+      fecha: new Date(anio, mes, diasDelMes(anio, mes)),
+      quincena: 2,
+    });
+  }
+  // `new Date(anio, mes, ...)` normaliza solo los desbordes de mes.
+  return candidatos.filter((cierre) => cierre.fecha >= hoySinHora);
+}
+
+/**
+ * Parsea solo la parte de fecha de un valor del backend
+ * ("2026-12-20T04:00:00.000Z" → 20/12/2026 como Date local), sin que la
+ * zona horaria desplace el día.
+ */
+function soloFecha(valor?: string | null): Date | null {
+  if (!valor) return null;
+  const partes = String(valor).slice(0, 10).split("-").map(Number);
+  if (partes.length !== 3 || partes.some((n) => Number.isNaN(n))) return null;
+  const [anio, mes, dia] = partes;
+  return new Date(anio, mes - 1, dia);
 }
 
 /** Carga todos los datos reales del panel de control.
@@ -193,6 +253,53 @@ export async function cargarDashboard(rol?: string): Promise<DatosDashboard> {
 
   movimientos.sort(porFechaDescendente);
 
+  // ── Próximos vencimientos (reales, sin fechas quemadas) ──────────────
+  const hoySinHora = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  const itemsVencimiento: Array<{ orden: Date; vencimiento: Vencimiento }> = [];
+
+  for (const cierre of cierresNominaDesde(hoy)) {
+    itemsVencimiento.push({
+      orden: cierre.fecha,
+      vencimiento: {
+        dia: String(cierre.fecha.getDate()),
+        mes: MESES_CORTOS[cierre.fecha.getMonth()],
+        titulo: "Cierre de nómina",
+        detalle: `${cierre.quincena}ª quincena de ${mesNombre(
+          cierre.fecha.getMonth() + 1,
+        ).toLowerCase()}`,
+      },
+    });
+  }
+
+  // Inicios de vacaciones con estatus pendiente a partir de hoy. Para el
+  // rol "nomina" la lista llega vacía (sin acceso a /vacaciones), así que
+  // solo ve los cierres de nómina.
+  for (const fila of listaVacaciones) {
+    const estatus = String(fila.estatus ?? "").toLowerCase();
+    if (!estatus.includes("pend")) continue;
+    const inicio = soloFecha(fila.fecha_inicio);
+    if (!inicio || inicio < hoySinHora) continue;
+    const empleado = porId.get(fila.empleado_id);
+    itemsVencimiento.push({
+      orden: inicio,
+      vencimiento: {
+        dia: String(inicio.getDate()),
+        mes: MESES_CORTOS[inicio.getMonth()],
+        titulo: empleado
+          ? `Vacaciones de ${empleado.nombres.split(" ")[0]} ${
+              empleado.apellidos.split(" ")[0]
+            }`
+          : "Inicio de vacaciones",
+        detalle: `Pendiente por disfrutar · ${Number(fila.dias_habiles ?? 0) || 0} días hábiles`,
+      },
+    });
+  }
+
+  itemsVencimiento.sort((a, b) => a.orden.getTime() - b.orden.getTime());
+  const vencimientos = itemsVencimiento
+    .slice(0, 4)
+    .map((item) => item.vencimiento);
+
   // Distribución del personal activo por oficina (catálogo real).
   const conteo = new Map<string, number>();
   for (const empleado of activos) {
@@ -229,6 +336,7 @@ export async function cargarDashboard(rol?: string): Promise<DatosDashboard> {
     distribucion,
     catalogos,
     empleados: listaEmpleados,
+    vencimientos,
   };
 }
 

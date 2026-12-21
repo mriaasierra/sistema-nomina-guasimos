@@ -20,7 +20,7 @@ import FechaActual from "@/components/FechaActual";
 import StatusBadge from "@/components/StatusBadge";
 import TasaBcvCard from "@/components/TasaBcvCard";
 import { useSession } from "@/components/SessionProvider";
-import { vencimientos, type MovementType } from "@/lib/data";
+import { type MovementType } from "@/lib/data";
 import {
   cargarDashboard,
   type DatosDashboard,
@@ -277,26 +277,35 @@ export default function DashboardPage() {
               <h2 className="text-sm font-semibold text-ink">Próximos vencimientos</h2>
               <ReceiptText className="h-4 w-4 text-subtle" />
             </div>
-            <ul className="mt-4 space-y-3">
-              {vencimientos.map((item) => (
-                <li key={item.titulo} className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-line/70 bg-card/50 leading-none">
-                    <span className="text-base font-semibold text-gold-light">{item.dia}</span>
-                    <span className="mt-0.5 text-xs font-semibold tracking-wider text-muted">
-                      {item.mes}
+            {datos.vencimientos.length === 0 ? (
+              <p className="mt-4 text-sm leading-relaxed text-muted">
+                Sin próximos vencimientos registrados.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {datos.vencimientos.map((item) => (
+                  <li
+                    key={`${item.mes}-${item.dia}-${item.titulo}`}
+                    className="flex items-center gap-3"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-line/70 bg-card/50 leading-none">
+                      <span className="text-base font-semibold text-gold-light">{item.dia}</span>
+                      <span className="mt-0.5 text-xs font-semibold tracking-wider text-muted">
+                        {item.mes}
+                      </span>
                     </span>
-                  </span>
-                  <span className="min-w-0 border-l border-line pl-3">
-                    <span className="block truncate text-sm font-medium text-ink">
-                      {item.titulo}
+                    <span className="min-w-0 border-l border-line pl-3">
+                      <span className="block truncate text-sm font-medium text-ink">
+                        {item.titulo}
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-muted">
+                        {item.detalle}
+                      </span>
                     </span>
-                    <span className="mt-0.5 block truncate text-xs text-muted">
-                      {item.detalle}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       </div>

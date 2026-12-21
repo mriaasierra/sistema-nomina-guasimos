@@ -97,27 +97,6 @@ export const resumen = {
   liquidacionesDetalle: "2 en revisión",
 };
 
-export const vencimientos = [
-  {
-    dia: "20",
-    mes: "NOV",
-    titulo: "Cierre de nómina",
-    detalle: "2ª quincena de noviembre",
-  },
-  {
-    dia: "25",
-    mes: "NOV",
-    titulo: "Declaración laboral",
-    detalle: "Registro mensual de personal",
-  },
-  {
-    dia: "30",
-    mes: "NOV",
-    titulo: "Plan de vacaciones",
-    detalle: "Carga de solicitudes de diciembre",
-  },
-];
-
 export const distribucionPersonal = [
   {
     dependencia: "Dirección de Recursos Humanos",

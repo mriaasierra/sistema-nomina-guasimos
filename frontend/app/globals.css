@@ -415,7 +415,9 @@ html.tema-transicion header {
 
   /* Los encabezados sticky son un recurso de pantalla: al imprimir se
      vuelven estáticos (la planilla repite su thead con table-header-group,
-     que es la forma correcta de paginar; el sticky encima solo encimaría). */
+     que es la forma correcta de paginar; el sticky encima solo encimaría).
+     Cubre tanto la clase compartida como cualquier th sticky directo. */
+  thead th,
   .table-head {
     position: static !important;
     top: auto !important;
