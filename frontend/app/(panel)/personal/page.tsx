@@ -762,13 +762,13 @@ export default function PersonalPage() {
               <thead>
                 <tr className="border-b border-line/80 bg-surface/40">
                   <th className="table-head w-[11%]">Cédula</th>
-                  <th className="table-head w-[21%]">Empleado</th>
-                  <th className="table-head w-[13%]">Cargo</th>
-                  <th className="table-head w-[13%]">Dependencia</th>
-                  <th className="table-head w-[11%]">Vinculación</th>
-                  <th className="table-head w-[10%]">Sueldo base</th>
+                  <th className="table-head w-[19%]">Empleado</th>
+                  <th className="table-head w-[12%]">Cargo</th>
+                  <th className="table-head w-[12%]">Dependencia</th>
+                  <th className="table-head w-[12%]">Vinculación</th>
+                  <th className="table-head w-[12%]">Sueldo base</th>
                   <th className="table-head w-[10%]">Estatus</th>
-                  <th className="table-head w-[11%]">Acciones</th>
+                  <th className="table-head w-[12%]">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/60">

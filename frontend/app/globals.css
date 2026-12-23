@@ -156,6 +156,11 @@ body {
    */
   .directorio-tabla .table-head {
     @apply px-2.5 py-2.5;
+    /* Tracking apretado (0.08em vs. 0.18em base): con table-fixed, las
+       cabeceras largas (SUELDO BASE, VINCULACIÓN) deben caber en su
+       columna sin que la última letra se recorte. En <1280px la regla
+       de la media query reduce aún más (0.04em) y permite envolver. */
+    letter-spacing: 0.08em;
   }
 
   .directorio-tabla .table-cell {
