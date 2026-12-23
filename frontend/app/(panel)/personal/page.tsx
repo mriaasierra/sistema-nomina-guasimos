@@ -762,10 +762,10 @@ export default function PersonalPage() {
               <thead>
                 <tr className="border-b border-line/80 bg-surface/40">
                   <th className="table-head w-[11%]">Cédula</th>
-                  <th className="table-head w-[22%]">Empleado</th>
+                  <th className="table-head w-[21%]">Empleado</th>
                   <th className="table-head w-[13%]">Cargo</th>
                   <th className="table-head w-[13%]">Dependencia</th>
-                  <th className="table-head w-[10%]">Vinculación</th>
+                  <th className="table-head w-[11%]">Vinculación</th>
                   <th className="table-head w-[10%]">Sueldo base</th>
                   <th className="table-head w-[10%]">Estatus</th>
                   <th className="table-head w-[11%]">Acciones</th>
@@ -800,7 +800,7 @@ export default function PersonalPage() {
                       </td>
                       <td className="table-cell">
                         <span
-                          className={`inline-block max-w-full break-words rounded-full border px-2 py-0.5 text-center text-xs font-semibold leading-tight ${claseTipoNomina(emp.tipoNomina)}`}
+                          className={`inline-block max-w-full whitespace-normal break-words rounded-full border px-2.5 py-1 text-left text-xs font-semibold leading-tight ${claseTipoNomina(emp.tipoNomina)}`}
                         >
                           {emp.tipoNomina}
                         </span>

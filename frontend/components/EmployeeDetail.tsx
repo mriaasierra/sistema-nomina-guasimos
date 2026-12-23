@@ -430,7 +430,7 @@ export default function EmployeeDetail({
                 <p className="mt-0.5 text-sm text-muted">{empleado.cargo}</p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <StatusBadge status={empleado.estado} />
-                  <span className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted">
+                  <span className="max-w-full break-words rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted">
                     Vinculación {empleado.tipoNomina}
                   </span>
                   <span className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted">
