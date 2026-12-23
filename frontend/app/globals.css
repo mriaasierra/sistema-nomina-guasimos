@@ -120,6 +120,16 @@ body {
       position: static;
       box-shadow: none;
     }
+
+    /* Directorio de empleados: en pantallas angostas las cabeceras se
+       envuelven en 2-3 líneas (con corte de palabra si es larga) para que
+       ninguna se desborde de su celda ni fuerce scroll lateral; el
+       tracking se aprieta para que palabras como VINCULACIÓN quepan. */
+    .directorio-tabla .table-head {
+      white-space: normal;
+      overflow-wrap: break-word;
+      letter-spacing: 0.04em;
+    }
   }
 
   .table-cell {

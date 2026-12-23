@@ -547,8 +547,8 @@ export default function PersonalPage() {
 
       {/* Buscador y filtros */}
       <section className="card mt-5 p-4 sm:p-5">
-        <div className="flex flex-col gap-3 xl:flex-row xl:flex-wrap xl:items-center">
-          <div className="relative w-full min-w-[220px] xl:flex-1">
+        <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:flex-wrap xl:items-center">
+          <div className="relative w-full min-w-[220px] xl:min-w-[240px] xl:flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
@@ -569,8 +569,10 @@ export default function PersonalPage() {
             )}
           </div>
 
-          <div className="grid w-full grid-cols-2 gap-3 xl:flex xl:w-auto xl:flex-none xl:items-center">
-            <div className="relative">
+          {/* Controles de filtro: se envuelven (flex-wrap) y el botón de
+              filtros nunca se recorta contra el borde derecho. */}
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 xl:w-auto xl:flex-none">
+            <div className="relative min-w-[150px] flex-1 xl:min-w-0 xl:flex-none">
               <select
                 value={oficinaFiltro}
                 onChange={(e) => setOficinaFiltro(e.target.value)}
@@ -586,7 +588,7 @@ export default function PersonalPage() {
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             </div>
 
-            <div className="relative">
+            <div className="relative min-w-[150px] flex-1 xl:min-w-0 xl:flex-none">
               <select
                 value={tipoNominaFiltro}
                 onChange={(e) => setTipoNominaFiltro(e.target.value)}
@@ -603,7 +605,7 @@ export default function PersonalPage() {
             </div>
 
             {/* Orden del directorio: alfabético, cédula o cargo */}
-            <div className="relative">
+            <div className="relative min-w-[150px] flex-1 xl:min-w-0 xl:flex-none">
               <select
                 value={orden}
                 onChange={(e) => setOrden(e.target.value as OrdenDirectorio)}
@@ -623,7 +625,7 @@ export default function PersonalPage() {
               type="button"
               onClick={() => setAvanzadosAbiertos((abierto) => !abierto)}
               aria-expanded={avanzadosAbiertos}
-              className="col-span-1 inline-flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2.5 text-sm font-medium text-muted transition hover:border-gold/40 hover:text-gold xl:col-span-1"
+              className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line px-3 py-2.5 text-sm font-medium text-muted transition hover:border-gold/40 hover:text-gold"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Filtros avanzados
@@ -700,8 +702,9 @@ export default function PersonalPage() {
 
       {/* Tabla */}
       {/* Sin overflow-hidden: el thead sticky de la tabla necesita que la
-          tarjeta no sea un contenedor de recorte (rompería el pegado). */}
-      <section className="card mt-5">
+          tarjeta no sea un contenedor de recorte (rompería el pegado).
+          min-w-0: la tarjeta nunca se expande más allá del viewport. */}
+      <section className="card mt-5 min-w-0">
         <div className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-4">
           <div>
             <h2 className="text-sm font-semibold text-ink">Directorio de empleados</h2>
@@ -728,7 +731,7 @@ export default function PersonalPage() {
         ) : filtrados.length > 0 ? (
           <>
           <div className="overflow-x-auto max-w-full xl:overflow-visible">
-            <table className="directorio-tabla w-full min-w-[820px] border-collapse">
+            <table className="directorio-tabla w-full min-w-[560px] border-collapse">
               <thead>
                 <tr className="border-b border-line/80 bg-surface/40">
                   <th className="table-head">Cédula</th>
@@ -770,7 +773,7 @@ export default function PersonalPage() {
                       </td>
                       <td className="table-cell">
                         <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${claseTipoNomina(emp.tipoNomina)}`}
+                          className={`inline-block max-w-full break-words rounded-full border px-2 py-0.5 text-center text-xs font-semibold leading-tight ${claseTipoNomina(emp.tipoNomina)}`}
                         >
                           {emp.tipoNomina}
                         </span>

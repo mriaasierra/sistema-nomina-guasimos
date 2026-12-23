@@ -17,7 +17,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import FechaActual from "@/components/FechaActual";
-import StatusBadge from "@/components/StatusBadge";
 import TasaBcvCard from "@/components/TasaBcvCard";
 import { useSession } from "@/components/SessionProvider";
 import { type MovementType } from "@/lib/data";
@@ -205,16 +204,25 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          <div className="overflow-x-auto max-w-full">
+          {/* Tabla contenida: scroll interno (vertical/horizontal) acotado,
+              cabecera pegada al tope del panel con fondo sólido por tema
+              (bg-card: blanco en claro / slate-800 en oscuro). Sin min-w:
+              TIPO, DETALLE y FECHA caben en el ancho de su tarjeta sin
+              tocar la columna de la tasa BCV. */}
+          <div className="overflow-auto max-h-[28rem]">
             {movimientos.length > 0 ? (
-              <table className="w-full min-w-[720px] border-collapse">
+              <table className="w-full min-w-0 border-collapse">
                 <thead>
-                  <tr className="border-b border-line/80 bg-surface/40">
-                    <th className="table-head">Tipo</th>
-                    <th className="table-head">Detalle</th>
-                    <th className="table-head">Fecha</th>
-                    <th className="table-head text-right">Monto</th>
-                    <th className="table-head text-right">Estado</th>
+                  <tr className="border-b border-line/80">
+                    <th className="sticky top-0 z-10 whitespace-nowrap bg-card px-4 py-3 text-left text-xs font-semibold uppercase tracking-widest2 text-muted">
+                      Tipo
+                    </th>
+                    <th className="sticky top-0 z-10 whitespace-nowrap bg-card px-4 py-3 text-left text-xs font-semibold uppercase tracking-widest2 text-muted">
+                      Detalle
+                    </th>
+                    <th className="sticky top-0 z-10 whitespace-nowrap bg-card px-4 py-3 text-left text-xs font-semibold uppercase tracking-widest2 text-muted">
+                      Fecha
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">
@@ -243,12 +251,6 @@ export default function DashboardPage() {
                           </span>
                         </td>
                         <td className="table-cell text-base text-muted">{mov.date}</td>
-                        <td className="table-cell text-right text-base font-medium text-ink">
-                          {mov.amount ?? <span className="text-subtle">—</span>}
-                        </td>
-                        <td className="table-cell text-right">
-                          <StatusBadge status={mov.status} />
-                        </td>
                       </tr>
                     );
                   })}
