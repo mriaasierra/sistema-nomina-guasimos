@@ -132,6 +132,17 @@ body {
       overflow-wrap: break-word;
       letter-spacing: 0.04em;
     }
+
+    /* Con `table-fixed`, el contenido que no cabe en su columna fija se
+       desbordaría a la celda vecina: en móvil/tablet todo el contenido de
+       las celdas (botones, badges, montos, cédulas) envuelve en 2-3
+       líneas. En xl+ hay ancho de sobra y las utilidades nowrap mandan
+       ("Ver ficha", "Activo", sueldos en una línea). */
+    .directorio-tabla .table-cell,
+    .directorio-tabla .table-cell * {
+      white-space: normal !important;
+      overflow-wrap: break-word;
+    }
   }
 
   .table-cell {

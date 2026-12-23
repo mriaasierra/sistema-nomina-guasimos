@@ -753,18 +753,22 @@ export default function PersonalPage() {
           </div>
         ) : filtrados.length > 0 ? (
           <>
-          <div className="overflow-x-auto w-full max-w-full xl:overflow-visible">
-            <table className="directorio-tabla w-full min-w-[480px] border-collapse">
+          {/* min-w-0 + table-fixed: la tabla nunca crece más allá de su
+              contenedor (el layout automático la ensanchaba con el
+              contenido de cada página y sangraba por la derecha en xl,
+              donde el wrapper no recorta para permitir el thead sticky). */}
+          <div className="min-w-0 overflow-x-auto w-full max-w-full xl:overflow-visible">
+            <table className="directorio-tabla table-fixed w-full min-w-[480px] border-collapse">
               <thead>
                 <tr className="border-b border-line/80 bg-surface/40">
-                  <th className="table-head w-[12%]">Cédula</th>
-                  <th className="table-head w-[23%]">Empleado</th>
-                  <th className="table-head w-[14%]">Cargo</th>
-                  <th className="table-head w-[14%]">Dependencia</th>
-                  <th className="table-head w-[11%]">Vinculación</th>
+                  <th className="table-head w-[11%]">Cédula</th>
+                  <th className="table-head w-[22%]">Empleado</th>
+                  <th className="table-head w-[13%]">Cargo</th>
+                  <th className="table-head w-[13%]">Dependencia</th>
+                  <th className="table-head w-[10%]">Vinculación</th>
                   <th className="table-head w-[10%]">Sueldo base</th>
-                  <th className="table-head w-[8%]">Estatus</th>
-                  <th className="table-head w-[8%]">Acciones</th>
+                  <th className="table-head w-[10%]">Estatus</th>
+                  <th className="table-head w-[11%]">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/60">
@@ -811,10 +815,10 @@ export default function PersonalPage() {
                         <button
                           type="button"
                           onClick={() => setSeleccionado(emp)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line/70 px-2 py-1 text-xs font-medium text-muted transition hover:border-gold/40 hover:bg-gold/10 hover:text-gold"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line/70 px-2 py-1 text-xs font-medium text-muted transition hover:border-gold/40 hover:bg-gold/10 hover:text-gold"
                         >
                           <Eye className="h-3.5 w-3.5 shrink-0" />
-                          <span className="min-w-0 leading-tight">Ver ficha</span>
+                          <span className="leading-tight">Ver ficha</span>
                         </button>
                       </td>
                     </tr>
