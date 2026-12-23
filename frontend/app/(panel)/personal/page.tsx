@@ -53,6 +53,28 @@ const entero = (valor: string): number | null => {
 /** Registros por página del directorio de empleados. */
 const REGISTROS_POR_PAGINA = 10;
 
+/** Opciones del selector de orden del directorio. */
+const OPCIONES_ORDEN = [
+  { value: "alfabetico", label: "Alfabético (A–Z)" },
+  { value: "cedula", label: "Cédula (menor a mayor)" },
+  { value: "cargo", label: "Cargo" },
+] as const;
+
+type OrdenDirectorio = (typeof OPCIONES_ORDEN)[number]["value"];
+
+/** Cédula como número (sin puntos ni espacios); vacía → null (al final). */
+function cedulaNumerica(cedula: string): number | null {
+  const valor = (cedula ?? "").trim();
+  if (!valor) return null;
+  const digitos = Number(valor.replace(/[\D\s]/g, ""));
+  return Number.isFinite(digitos) ? digitos : null;
+}
+
+/** Compacta espacios repetidos y extremos para comparar de forma estable. */
+function compactar(texto: string): string {
+  return texto.replace(/\s+/g, " ").trim();
+}
+
 /**
  * Números de página a mostrar en la barra de paginación. Con 7 páginas o
  * menos se listan todas; si no, se muestra una ventana alrededor de la
@@ -155,6 +177,14 @@ export default function PersonalPage() {
    */
   const [vistaEstado, setVistaEstado] = useState<"Activos" | "Retirados">("Activos");
 
+  /**
+   * Orden del directorio (selector de la barra de filtros). "alfabetico"
+   * es el predeterminado: apellidos + nombres A–Z con collation española
+   * (`sensitivity: "base"` trata las tildes como neutras). El orden
+   * persiste al cambiar de pestaña o filtros.
+   */
+  const [orden, setOrden] = useState<OrdenDirectorio>("alfabetico");
+
   // Filtros locales sin equivalente directo en el backend.
   const [avanzadosAbiertos, setAvanzadosAbiertos] = useState(false);
   const [edadMin, setEdadMin] = useState("");
@@ -179,7 +209,7 @@ export default function PersonalPage() {
   // Cambiar la búsqueda o cualquier filtro devuelve a la primera página.
   useEffect(() => {
     setPagina(1);
-  }, [busqueda, vistaEstado, oficinaFiltro, tipoNominaFiltro, edadMin, edadMax, tieneHijos]);
+  }, [busqueda, vistaEstado, orden, oficinaFiltro, tipoNominaFiltro, edadMin, edadMax, tieneHijos]);
 
   /**
    * Carga el directorio desde `/api/empleados`.
@@ -252,7 +282,7 @@ export default function PersonalPage() {
     const minEdad = entero(edadMin);
     const maxEdad = entero(edadMax);
 
-    return lista.filter((emp) => {
+    const resultado = lista.filter((emp) => {
       // Pestaña de estado: activos por defecto; retirados solo a demanda.
       if (vistaEstado === "Activos" && emp.estado !== "Activo") return false;
       if (vistaEstado === "Retirados" && emp.estado !== "Retirado") return false;
@@ -285,10 +315,43 @@ export default function PersonalPage() {
 
       return true;
     });
+
+    // ── Orden del directorio ────────────────────────────────────────────
+    // Collation española: "sensitivity: base" hace neutras las tildes
+    // (Muñoz junto a Mendoza, no desplazada al final) y "case" la caja.
+    // `compactar` normaliza espacios repetidos y extremos.
+    const colacion = new Intl.Collator("es", { sensitivity: "base" });
+    const porApellido = (a: Empleado, b: Empleado) =>
+      colacion.compare(compactar(a.apellidos), compactar(b.apellidos)) ||
+      colacion.compare(compactar(a.nombres), compactar(b.nombres));
+
+    if (orden === "cedula") {
+      resultado.sort((a, b) => {
+        const ca = cedulaNumerica(a.cedula);
+        const cb = cedulaNumerica(b.cedula);
+        if (ca !== null && cb !== null && ca !== cb) return ca - cb;
+        // Cédulas vacías o empatadas: se ordenan alfabéticamente detrás.
+        if (ca === null && cb !== null) return 1;
+        if (ca !== null && cb === null) return -1;
+        return porApellido(a, b);
+      });
+    } else if (orden === "cargo") {
+      resultado.sort(
+        (a, b) =>
+          colacion.compare(compactar(a.cargo), compactar(b.cargo)) ||
+          porApellido(a, b),
+      );
+    } else {
+      // Predeterminado: alfabético por apellidos y nombres (A–Z).
+      resultado.sort(porApellido);
+    }
+
+    return resultado;
   }, [
     lista,
     busqueda,
     vistaEstado,
+    orden,
     edadMin,
     edadMax,
     tieneHijos,
@@ -539,11 +602,28 @@ export default function PersonalPage() {
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             </div>
 
+            {/* Orden del directorio: alfabético, cédula o cargo */}
+            <div className="relative">
+              <select
+                value={orden}
+                onChange={(e) => setOrden(e.target.value as OrdenDirectorio)}
+                className={selectCls}
+                aria-label="Orden del directorio"
+              >
+                {OPCIONES_ORDEN.map((opcion) => (
+                  <option key={opcion.value} value={opcion.value}>
+                    {opcion.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+            </div>
+
             <button
               type="button"
               onClick={() => setAvanzadosAbiertos((abierto) => !abierto)}
               aria-expanded={avanzadosAbiertos}
-              className="col-span-2 inline-flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2.5 text-sm font-medium text-muted transition hover:border-gold/40 hover:text-gold xl:col-span-1"
+              className="col-span-1 inline-flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2.5 text-sm font-medium text-muted transition hover:border-gold/40 hover:text-gold xl:col-span-1"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Filtros avanzados
@@ -647,7 +727,7 @@ export default function PersonalPage() {
           </div>
         ) : filtrados.length > 0 ? (
           <>
-          <div className="overflow-x-auto xl:overflow-visible">
+          <div className="overflow-x-auto max-w-full xl:overflow-visible">
             <table className="directorio-tabla w-full min-w-[820px] border-collapse">
               <thead>
                 <tr className="border-b border-line/80 bg-surface/40">
@@ -705,7 +785,7 @@ export default function PersonalPage() {
                         <button
                           type="button"
                           onClick={() => setSeleccionado(emp)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line/70 px-2 py-1 text-xs font-medium text-muted transition hover:border-gold/40 hover:bg-gold/10 hover:text-gold"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line/70 px-2 py-1 text-xs font-medium text-muted transition hover:border-gold/40 hover:bg-gold/10 hover:text-gold"
                         >
                           <Eye className="h-3.5 w-3.5" /> Ver ficha
                         </button>

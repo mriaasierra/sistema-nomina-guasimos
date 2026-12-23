@@ -8,7 +8,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-surface">
+    // Root flex: el contenedor del contenido (a la derecha del sidebar)
+    // es un ítem flex con `min-w-0`, garantizando que ninguna tabla o
+    // tarjeta ancha lo expanda más allá del viewport en laptop.
+    <div className="flex min-h-screen bg-surface">
       <div
         className="pointer-events-none fixed inset-0 z-0 opacity-60"
         style={{
@@ -17,7 +20,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         }}
       />
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="relative z-10 lg:pl-[272px]">
+      <div className="relative z-10 min-w-0 flex-1 lg:pl-[272px]">
         <Topbar onMenuClick={() => setSidebarOpen(true)} />
         <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
           {children}

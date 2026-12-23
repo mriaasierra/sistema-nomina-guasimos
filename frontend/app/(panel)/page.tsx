@@ -188,8 +188,8 @@ export default function DashboardPage() {
       </div>
 
       {/* Movimientos + indicadores laterales */}
-      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <section className="card xl:col-span-2">
+      <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <section className="card min-w-0 overflow-hidden xl:col-span-2">
           <div className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-4">
             <div>
               <h2 className="text-sm font-semibold text-ink">Movimientos recientes</h2>
@@ -205,7 +205,7 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          <div className="overflow-x-auto xl:overflow-visible">
+          <div className="overflow-x-auto max-w-full">
             {movimientos.length > 0 ? (
               <table className="w-full min-w-[720px] border-collapse">
                 <thead>
@@ -268,7 +268,9 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <div className="space-y-5">
+        {/* Columna de indicadores: min-w-0 evita que el grid se expanda
+            más allá de su track y tape/solape la tarjeta de la tasa BCV. */}
+        <div className="min-w-0 space-y-5">
           <TasaBcvCard />
 
           {/* Próximos vencimientos */}

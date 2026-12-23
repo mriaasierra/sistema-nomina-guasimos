@@ -578,7 +578,7 @@ export default function LiquidacionesPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto xl:overflow-visible">
+        <div className="overflow-x-auto max-w-full xl:overflow-visible">
           {cargando ? (
             <div className="flex items-center justify-center gap-3 px-5 py-16 text-muted">
               <Loader2 className="h-5 w-5 animate-spin text-gold" />

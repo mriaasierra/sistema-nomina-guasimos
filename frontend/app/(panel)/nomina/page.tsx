@@ -464,7 +464,7 @@ export default function NominaPage() {
             {historial.length} de {totalHistorial} registros
           </span>
         </div>
-        <div className="overflow-x-auto xl:overflow-visible">
+        <div className="overflow-x-auto max-w-full xl:overflow-visible">
           {historial.length > 0 ? (
             <table className="w-full min-w-[720px] border-collapse">
               <thead>
