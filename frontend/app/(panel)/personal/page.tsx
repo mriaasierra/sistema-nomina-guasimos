@@ -547,7 +547,8 @@ export default function PersonalPage() {
 
       {/* Buscador y filtros */}
       <section className="card mt-5 p-4 sm:p-5">
-        <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:flex-wrap xl:items-center">
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center">
           <div className="relative w-full min-w-[220px] xl:min-w-[240px] xl:flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
@@ -569,8 +570,7 @@ export default function PersonalPage() {
             )}
           </div>
 
-          {/* Controles de filtro: se envuelven (flex-wrap) y el botón de
-              filtros nunca se recorta contra el borde derecho. */}
+          {/* Primera fila de controles: dependencia y tipo de vinculación. */}
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 xl:w-auto xl:flex-none">
             <div className="relative min-w-[150px] flex-1 xl:min-w-0 xl:flex-none">
               <select
@@ -603,7 +603,13 @@ export default function PersonalPage() {
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             </div>
+          </div>
+          </div>
 
+          {/* Segunda fila FIJA: siempre debajo de la primera, el selector
+              de orden y los filtros avanzados. En escritorio quedan
+              alineados a la derecha; nada se corta contra el borde. */}
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 xl:justify-end">
             {/* Orden del directorio: alfabético, cédula o cargo */}
             <div className="relative min-w-[150px] flex-1 xl:min-w-0 xl:flex-none">
               <select
@@ -730,18 +736,18 @@ export default function PersonalPage() {
           </div>
         ) : filtrados.length > 0 ? (
           <>
-          <div className="overflow-x-auto max-w-full xl:overflow-visible">
-            <table className="directorio-tabla w-full min-w-[560px] border-collapse">
+          <div className="overflow-x-auto w-full max-w-full xl:overflow-visible">
+            <table className="directorio-tabla w-full min-w-[480px] border-collapse">
               <thead>
                 <tr className="border-b border-line/80 bg-surface/40">
-                  <th className="table-head">Cédula</th>
-                  <th className="table-head">Empleado</th>
-                  <th className="table-head">Cargo</th>
-                  <th className="table-head">Dependencia</th>
-                  <th className="table-head">Vinculación</th>
-                  <th className="table-head text-right">Sueldo base</th>
-                  <th className="table-head text-center">Estatus</th>
-                  <th className="table-head text-right">Acciones</th>
+                  <th className="table-head w-[12%]">Cédula</th>
+                  <th className="table-head w-[23%]">Empleado</th>
+                  <th className="table-head w-[14%]">Cargo</th>
+                  <th className="table-head w-[14%]">Dependencia</th>
+                  <th className="table-head w-[11%]">Vinculación</th>
+                  <th className="table-head w-[10%]">Sueldo base</th>
+                  <th className="table-head w-[8%]">Estatus</th>
+                  <th className="table-head w-[8%]">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/60">
@@ -778,19 +784,20 @@ export default function PersonalPage() {
                           {emp.tipoNomina}
                         </span>
                       </td>
-                      <td className="table-cell text-right font-medium text-ink">
+                      <td className="table-cell font-medium text-ink">
                         {formatoMoneda(emp.sueldoBase)}
                       </td>
-                      <td className="table-cell text-center">
+                      <td className="table-cell">
                         <StatusBadge status={emp.estado} />
                       </td>
-                      <td className="table-cell text-right">
+                      <td className="table-cell">
                         <button
                           type="button"
                           onClick={() => setSeleccionado(emp)}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line/70 px-2 py-1 text-xs font-medium text-muted transition hover:border-gold/40 hover:bg-gold/10 hover:text-gold"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-line/70 px-2 py-1 text-xs font-medium text-muted transition hover:border-gold/40 hover:bg-gold/10 hover:text-gold"
                         >
-                          <Eye className="h-3.5 w-3.5" /> Ver ficha
+                          <Eye className="h-3.5 w-3.5 shrink-0" />
+                          <span className="min-w-0 leading-tight">Ver ficha</span>
                         </button>
                       </td>
                     </tr>

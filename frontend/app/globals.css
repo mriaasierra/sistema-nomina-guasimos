@@ -142,11 +142,11 @@ body {
    * a las tablas con la clase `directorio-tabla`, no al resto de la app.
    */
   .directorio-tabla .table-head {
-    @apply px-2 py-2 sm:px-3;
+    @apply px-2.5 py-2.5;
   }
 
   .directorio-tabla .table-cell {
-    @apply px-3 py-2 text-sm;
+    @apply px-2.5 py-2.5 text-sm;
   }
 
   .gold-gradient {
