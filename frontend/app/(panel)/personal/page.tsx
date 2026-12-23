@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -375,6 +375,21 @@ export default function PersonalPage() {
     filtrados.length,
   );
 
+  /**
+   * Al cambiar de página (p. ej. saltar a la 10), la vista se desplaza al
+   * tope de la tabla con margen para el topbar fijo (`scroll-mt` en la
+   * sección), de modo que la primera fila nunca quede recortada por la
+   * cabecera sticky. No se ejecuta en la carga inicial ni si la página
+   * derivada no cambió (ajustes por filtros).
+   */
+  const tablaRef = useRef<HTMLElement | null>(null);
+  const ultimaPaginaVista = useRef(1);
+  useEffect(() => {
+    if (ultimaPaginaVista.current === paginaActual) return;
+    ultimaPaginaVista.current = paginaActual;
+    tablaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [paginaActual]);
+
   const activos = lista.filter((e) => e.estado === "Activo").length;
   const retirados = lista.filter((e) => e.estado === "Retirado").length;
   // Regla de vinculación vigente: Empleado / Obrero / Comisión de servicio.
@@ -549,7 +564,7 @@ export default function PersonalPage() {
       <section className="card mt-5 p-4 sm:p-5">
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="relative w-full min-w-[220px] xl:min-w-[240px] xl:flex-1">
+          <div className="relative w-full min-w-[260px] xl:flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
@@ -570,9 +585,10 @@ export default function PersonalPage() {
             )}
           </div>
 
-          {/* Primera fila de controles: dependencia y tipo de vinculación. */}
+          {/* Primera fila de controles: dependencia (ancho acotado) y tipo
+              de vinculación (compacto); el buscador toma el resto. */}
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 xl:w-auto xl:flex-none">
-            <div className="relative min-w-[150px] flex-1 xl:min-w-0 xl:flex-none">
+            <div className="relative w-full shrink-0 sm:w-56 md:w-60 xl:w-60">
               <select
                 value={oficinaFiltro}
                 onChange={(e) => setOficinaFiltro(e.target.value)}
@@ -588,7 +604,7 @@ export default function PersonalPage() {
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             </div>
 
-            <div className="relative min-w-[150px] flex-1 xl:min-w-0 xl:flex-none">
+            <div className="relative min-w-[150px] w-full shrink-0 sm:w-auto sm:flex-none">
               <select
                 value={tipoNominaFiltro}
                 onChange={(e) => setTipoNominaFiltro(e.target.value)}
@@ -607,9 +623,8 @@ export default function PersonalPage() {
           </div>
 
           {/* Segunda fila FIJA: siempre debajo de la primera, el selector
-              de orden y los filtros avanzados. En escritorio quedan
-              alineados a la derecha; nada se corta contra el borde. */}
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 xl:justify-end">
+              de orden y los filtros avanzados, alineados a la izquierda. */}
+          <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-3">
             {/* Orden del directorio: alfabético, cédula o cargo */}
             <div className="relative min-w-[150px] flex-1 xl:min-w-0 xl:flex-none">
               <select
@@ -709,8 +724,10 @@ export default function PersonalPage() {
       {/* Tabla */}
       {/* Sin overflow-hidden: el thead sticky de la tabla necesita que la
           tarjeta no sea un contenedor de recorte (rompería el pegado).
-          min-w-0: la tarjeta nunca se expande más allá del viewport. */}
-      <section className="card mt-5 min-w-0">
+          min-w-0: la tarjeta nunca se expande más allá del viewport.
+          scroll-mt-24 (96px): margen de scroll para el topbar fijo (72px)
+          cuando la vista salta al tope de la tabla al cambiar de página. */}
+      <section ref={tablaRef} className="card mt-5 min-w-0 scroll-mt-24">
         <div className="flex items-center justify-between gap-3 border-b border-line/80 px-5 py-4">
           <div>
             <h2 className="text-sm font-semibold text-ink">Directorio de empleados</h2>
